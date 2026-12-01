@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -71,6 +73,8 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.miguelcode.warrantyvault.feature.addedit.components.CategoryChips
 import com.miguelcode.warrantyvault.feature.addedit.components.DatePickerField
@@ -320,6 +324,9 @@ fun AddEditScreen(
 
             if (state.isReadingReceipt) {
                 Text(
+                // Sin esto el teclado tapa la duración, las notas y Guardar.
+                .consumeWindowInsets(padding)
+                .imePadding()
                     text = stringResource(R.string.addedit_receipt_reading),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -376,13 +383,17 @@ fun AddEditScreen(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
             )
 
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Sentences,
+                    imeAction = ImeAction.Next
+                ),
             // Price
             OutlinedTextField(
                 value = state.price,
                 onValueChange = viewModel::onPriceChanged,
                 label = { Text(stringResource(R.string.addedit_field_price)) },
                 leadingIcon = { Text("€", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 12.dp)) },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
             )
@@ -392,6 +403,10 @@ fun AddEditScreen(
                 date = state.purchaseDate,
                 onDateSelected = viewModel::onPurchaseDateChanged,
                 label = stringResource(R.string.addedit_field_purchase_date),
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Words,
+                    imeAction = ImeAction.Next
+                ),
                 error = state.purchaseDateError?.localized(),
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
             )

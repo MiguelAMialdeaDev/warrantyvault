@@ -39,6 +39,7 @@
             android:theme="@style/Theme.WarrantyVault">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
+            android:windowSoftInputMode="adjustResize"
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
