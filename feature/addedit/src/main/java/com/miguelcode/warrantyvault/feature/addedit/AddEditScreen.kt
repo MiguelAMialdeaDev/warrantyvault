@@ -64,7 +64,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import android.content.ActivityNotFoundException
 import java.io.File
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
 import com.miguelcode.warrantyvault.feature.addedit.components.PhotoSourceDialog
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -163,6 +165,7 @@ fun AddEditScreen(
     val activity = remember(context) { context.findActivity() }
     var showPhotoSourceDialog by rememberSaveable { mutableStateOf(false) }
     val cameraUnavailableMessage = stringResource(R.string.addedit_photo_camera_unavailable)
+    var startingScan by remember { mutableStateOf(false) }
     val launchCamera: () -> Unit = {
         val capture = PhotoStorage.newCaptureFile(appContext)
         pendingCapturePath = capture.absolutePath
@@ -182,23 +185,31 @@ fun AddEditScreen(
                 val host = activity
                 if (host == null) {
                     launchCamera()
-                } else {
-                    GmsDocumentScanning.getClient(
-                        GmsDocumentScannerOptions.Builder()
-                            .setPageLimit(1)
-                            .setResultFormats(GmsDocumentScannerOptions.RESULT_FORMAT_JPEG)
-                            .setScannerMode(GmsDocumentScannerOptions.SCANNER_MODE_FULL)
-                            .setGalleryImportAllowed(true)
-                            .build()
-                    ).getStartScanIntent(host)
-                        .addOnSuccessListener { sender ->
+                } else if (!startingScan) {
+                    startingScan = true
+                    // En una corrutina de la pantalla: si el usuario sale mientras Play
+                    // Services responde, se cancela. Con listeners sueltos se lanzaba un
+                    // selector ya desregistrado y la app se cerraba.
+                    scope.launch {
+                        try {
+                            val sender = GmsDocumentScanning.getClient(
+                                GmsDocumentScannerOptions.Builder()
+                                    .setPageLimit(1)
+                                    .setResultFormats(GmsDocumentScannerOptions.RESULT_FORMAT_JPEG)
+                                    .setScannerMode(GmsDocumentScannerOptions.SCANNER_MODE_FULL)
+                                    .setGalleryImportAllowed(true)
+                                    .build()
+                            ).getStartScanIntent(host).await()
                             scanLauncher.launch(IntentSenderRequest.Builder(sender).build())
-                        }
-                        .addOnFailureListener {
-                            scope.launch { snackbarHostState.showSnackbar(scanUnavailableMessage) }
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
                             launchCamera()
                         }
                 }
+                            snackbarHostState.showSnackbar(scanUnavailableMessage)
+                        } finally {
+                            startingScan = false
             },
             onCamera = {
                 showPhotoSourceDialog = false
@@ -318,7 +329,7 @@ fun AddEditScreen(
             // Photo
             PhotoPickerBox(
                 photoPath = state.receiptPhotoPath,
-                isLoading = state.isPhotoLoading,
+                isLoading = state.isPhotoLoading || startingScan,
                 onClick = { showPhotoSourceDialog = true }
             )
 
