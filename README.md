@@ -15,11 +15,13 @@ Android app to keep every product warranty and receipt in one place and get remi
 
 - Store products with purchase date, store, price, category and warranty length (months or years).
 - Attach a photo of the receipt, copied off the main thread so cloud-only images don't freeze the UI.
-- Expiry reminders 30, 14, 7 and 1 day before the end date, scheduled with WorkManager.
+- Expiry reminders 30, 14, 7 and 1 day before the end date, from a daily WorkManager check that scales with any number of warranties.
+- Receipt scanner and on-device OCR that proposes store, date and total.
+- ZIP backup with photos, and PDF of one or all warranties.
 - Status at a glance: active, expiring soon and expired, with progress and days remaining.
 - Search, category filters and summary stats.
 - Light, dark or system theme. Spanish and English.
-- Fully offline: data never leaves the device.
+- Local first: warranties and photos stay on the device. Crash reports are opt-in.
 - Free plan with 3 warranties, Premium subscription through Google Play Billing.
 
 ## Tech stack
@@ -33,8 +35,8 @@ Android app to keep every product warranty and receipt in one place and get remi
 | Persistence | Room, DataStore |
 | Background work | WorkManager |
 | DI | Koin |
-| Billing | Google Play Billing 7 |
-| Analytics | `AnalyticsTracker` interface with a Firebase implementation (no-op until configured) |
+| Billing | Google Play Billing 8 |
+| Crash reports | Firebase Crashlytics, opt-in, no Analytics |
 | Testing | JUnit, MockK, Turbine, kotlinx-coroutines-test |
 
 ## Modules
@@ -69,7 +71,7 @@ Features depend only on `:core:domain` and `:core:ui`, never on each other or on
 ./gradlew test            # unit tests
 ```
 
-Release signing reads `KEYSTORE_PATH`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD` from the environment.
+Release builds read `WARRANTYVAULT_*` signing properties and the Play license key from `~/.gradle/gradle.properties`.
 
 ## License
 
