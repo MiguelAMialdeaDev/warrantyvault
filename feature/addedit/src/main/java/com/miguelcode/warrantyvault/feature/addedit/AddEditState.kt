@@ -60,7 +60,9 @@ data class AddEditState(
     /** Lo que el OCR ha encontrado y el usuario aún no ha aplicado ni descartado. */
     val receiptGuess: ReceiptGuess? = null,
     /** Rellenar desde el ticket es de Premium; sin él se ofrece ir a la pantalla de planes. */
-    val canAutofill: Boolean = false
+    val canAutofill: Boolean = false,
+    /** Enseñar (y proponer) la garantía legal española. */
+    val showSpainHint: Boolean = true
 ) {
     val isFormValid: Boolean
         get() = productName.isNotBlank() &&

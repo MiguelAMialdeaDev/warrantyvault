@@ -45,6 +45,7 @@ import org.koin.android.ext.koin.androidContext
 import org.koin.androidx.viewmodel.dsl.viewModel
 import org.koin.dsl.module
 import java.io.File
+import java.util.Locale
 
 val databaseModule = module {
     single {
@@ -124,7 +125,8 @@ val viewModelModule = module {
             // el sistema mata el proceso con la pantalla abierta.
             savedStateHandle = parameters.getOrNull(),
             receiptReader = get(),
-            isPremiumFlow = get<PreferencesRepository>().isPremiumFlow
+            isPremiumFlow = get<PreferencesRepository>().isPremiumFlow,
+            isSpain = { Locale.getDefault().country == "ES" }
         )
     }
     viewModel { OnboardingViewModel(get(), get()) }

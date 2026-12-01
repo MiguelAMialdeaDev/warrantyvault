@@ -472,12 +472,14 @@ fun AddEditScreen(
                     )
                 }
             }
-            Text(
-                text = stringResource(R.string.addedit_duration_legal_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp)
-            )
+            if (state.showSpainHint) {
+                Text(
+                    text = stringResource(R.string.addedit_duration_legal_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
+            }
 
             // Calculated end date
             if (state.warrantyEndDate != null) {

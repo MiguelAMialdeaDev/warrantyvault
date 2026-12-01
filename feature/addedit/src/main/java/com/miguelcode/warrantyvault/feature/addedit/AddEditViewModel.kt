@@ -50,10 +50,12 @@ class AddEditViewModel(
     /** OCR del ticket. Null en tests o si no se quiere leer. */
     private val receiptReader: ReceiptTextReader? = null,
     /** Si el usuario es Premium, para el autorrelleno desde el ticket. */
-    isPremiumFlow: Flow<Boolean> = flowOf(false)
+    isPremiumFlow: Flow<Boolean> = flowOf(false),
+    /** País del usuario: los 3 años por defecto son la garantía legal de España. */
+    isSpain: () -> Boolean = { true }
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(AddEditState())
+    private val _state = MutableStateFlow(AddEditState(showSpainHint = isSpain()))
     val state: StateFlow<AddEditState> = _state.asStateFlow()
 
     init {
@@ -63,7 +65,7 @@ class AddEditViewModel(
             // móvil con poca RAM mata el proceso. Con el formulario solo en memoria, al
             // volver estaba todo en blanco.
             draft != null -> {
-                _state.value = draft
+                _state.value = draft.copy(showSpainHint = _state.value.showSpainHint)
                 validateAndRecalculate()
                 if (warrantyId == null) checkCanAdd()
             }
@@ -138,7 +140,8 @@ class AddEditViewModel(
         updateState {
             it.copy(
                 purchaseDate = today(),
-                warrantyMonths = DEFAULT_WARRANTY_YEARS.toString(),
+                // Fuera de España proponer 3 años dejaba el aviso años tarde.
+                warrantyMonths = if (it.showSpainHint) DEFAULT_WARRANTY_YEARS.toString() else "",
                 isYears = true
             )
         }
