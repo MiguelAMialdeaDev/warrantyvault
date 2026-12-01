@@ -20,9 +20,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.miguelcode.warrantyvault.domain.util.toPriceInput
 import com.miguelcode.warrantyvault.feature.addedit.R
 import com.miguelcode.warrantyvault.feature.addedit.receipt.ReceiptGuess
+import com.miguelcode.warrantyvault.ui.common.formatPrice
 import com.miguelcode.warrantyvault.ui.common.rememberDateFormatter
 
 /**
@@ -63,7 +63,7 @@ fun ReceiptGuessCard(
             val lines = listOfNotNull(
                 guess.store?.let { stringResource(R.string.addedit_receipt_store, it) },
                 guess.purchaseDate?.let { stringResource(R.string.addedit_receipt_date, it.format(fmt)) },
-                guess.total?.let { stringResource(R.string.addedit_receipt_total, it.toPriceInput()) }
+                guess.total?.let { stringResource(R.string.addedit_receipt_total, formatPrice(it)) }
             )
             lines.forEach {
                 Text(

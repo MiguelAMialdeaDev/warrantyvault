@@ -1,5 +1,6 @@
 package com.miguelcode.warrantyvault.feature.addedit.receipt
 
+import java.text.Normalizer
 import java.time.LocalDate
 
 /** Lo que se ha podido sacar de un ticket. Cualquier campo puede faltar. */
@@ -18,15 +19,31 @@ data class ReceiptGuess(
  */
 object ReceiptParser {
 
-    // El OCR mete a veces espacios junto a las barras ("14/03/ 2026").
-    private val dateRegex = Regex("""\b(\d{1,2})\s?[/.\-]\s?(\d{1,2})\s?[/.\-]\s?(\d{2}|\d{4})\b""")
-    private val amountRegex = Regex("""(?<![\d.,])(\d{1,3}(?:[.\s]\d{3})*|\d+)[.,](\d{2})(?!\d)""")
-    private val totalKeywords = listOf("TOTAL A PAGAR", "IMPORTE TOTAL", "TOTAL EUR", "TOTAL €", "TOTAL", "A PAGAR", "IMPORTE")
-    private val notTotal = listOf("SUBTOTAL", "SUB TOTAL", "BASE", "IVA", "CAMBIO", "ENTREGADO", "DESCUENTO", "AHORRO")
-    private val notStore = listOf(
-        "TICKET", "FACTURA", "FECHA", "HORA", "CIF", "NIF", "C.I.F", "N.I.F", "TEL", "TFNO",
-        "WWW", "HTTP", "@", "CALLE", "C/", "AVDA", "AV.", "PLAZA", "S.L", "S.A", "SIMPLIFICADA"
+    // El OCR mete a veces espacios junto a las barras ("14/03/ 2026"). El mismo separador
+    // en los dos sitios: "12.99-14/03" no es una fecha.
+    private val dateRegex = Regex("""(?<!\d)(\d{1,2})\s?([/.\-])\s?(\d{1,2})\s?\2\s?(\d{4}|\d{2})(?!\d)""")
+    private val isoDateRegex = Regex("""(?<!\d)(\d{4})-(\d{1,2})-(\d{1,2})(?!\d)""")
+    // Los millares van con punto. Con espacio, "CANT 2  599,00" se leía como 2.599,00.
+    private val amountRegex = Regex("""(?<![\d.,])(\d{1,3}(?:\.\d{3})+|\d+)[.,](\d{2})(?![\d%])(?!\s?%)""")
+
+    // Cabeceras con varias columnas: no llevan el importe, aunque digan TOTAL o IMPORTE.
+    private val columnWords = Regex("""\b(DESCRIPCION|ARTICULO|ARTICULOS|CONCEPTO|CANT|CANTIDAD|UDS|UNID|UNIDADES|PRECIO|PVP|IMPORTE)\b""")
+    private val strongTotal = Regex("""\b(TOTAL A PAGAR|IMPORTE TOTAL|TOTAL COMPRA|TOTAL EUR|TOTAL EUROS|TOTAL IVA INCLUIDO|TOTAL CON IVA)\b""")
+    private val anyTotal = Regex("""\b(TOTAL|A PAGAR)\b""")
+    private val notTotal = Regex(
+        """\b(SUB ?TOTAL|SUB-TOTAL|BASE|CUOTA|CAMBIO|DEVOLUCION|ENTREGADO|EFECTIVO|DESCUENTOS?|DTO|AHORRO|AHORRADO|""" +
+            """TOTAL (ARTICULOS|UNIDADES|UDS|LINEAS|PUNTOS|IVA|IMPUESTOS))\b"""
     )
+    private val vatIncluded = Regex("""\bIVA (INCL|INCLUIDO|INC)\b""")
+
+    private val notStore = Regex(
+        """\b(TICKET|FACTURA|SIMPLIFICADA|RECIBO|FECHA|HORA|CIF|NIF|TEL|TELF|TFNO|TELEFONO|CALLE|AVDA|AVENIDA|PLAZA|PLZ|PASEO|""" +
+            """POLIGONO|CTRA|CARRETERA|LOCAL|PLANTA|CAJA|CAJERO|OPERACION|BIENVENIDOS?|GRACIAS)\b|WWW|HTTP|@|\bC/|\bAV\.|C\.I\.F|N\.I\.F"""
+    )
+    private val postalCode = Regex("""\b\d{5}\b""")
+    // "HERMOSILLA 112" o "GRAN VIA, 32": nombre seguido de un número de portal.
+    private val streetNumber = Regex(""",?\s(N[ºO°]?\.?\s?)?\d{1,4}$""")
+    private val companySuffix = Regex("""[,\s]+(S\.?\s?L\.?\s?U?\.?|S\.?\s?A\.?\s?U?\.?|S\.?\s?COOP\.?.*)$""", RegexOption.IGNORE_CASE)
 
     fun parse(lines: List<String>, today: LocalDate = LocalDate.now()): ReceiptGuess {
         val clean = lines.map { it.trim() }.filter { it.isNotEmpty() }
@@ -40,44 +57,74 @@ object ReceiptParser {
     /** Primera fecha válida que no sea futura ni de hace más de 10 años. */
     internal fun findDate(lines: List<String>, today: LocalDate): LocalDate? =
         lines.asSequence()
-            .flatMap { dateRegex.findAll(it) }
-            .mapNotNull { m ->
-                val (d, mo, y) = m.destructured
-                val year = y.toInt().let { if (y.length == 2) 2000 + it else it }
-                runCatching { LocalDate.of(year, mo.toInt(), d.toInt()) }.getOrNull()
-            }
+            .flatMap { datesIn(it) }
             .firstOrNull { !it.isAfter(today) && it.isAfter(today.minusYears(10)) }
+
+    private fun datesIn(line: String): Sequence<LocalDate> {
+        val iso = isoDateRegex.findAll(line).map { m ->
+            val (y, mo, d) = m.destructured
+            Triple(y, mo, d)
+        }
+        val spanish = dateRegex.findAll(line).map { m ->
+            val (d, _, mo, y) = m.destructured
+            Triple(if (y.length == 2) "20$y" else y, mo, d)
+        }
+        return (iso + spanish).mapNotNull { (y, mo, d) ->
+            runCatching { LocalDate.of(y.toInt(), mo.toInt(), d.toInt()) }.getOrNull()
+        }
+    }
 
     /**
      * El importe de la línea de total. Si una línea dice TOTAL y el número está en la
-     * siguiente (pasa en tickets a dos columnas), se mira también la siguiente.
+     * siguiente (pasa en tickets a dos columnas), se mira también la siguiente. Una línea
+     * inequívoca ("TOTAL A PAGAR") gana a un TOTAL a secas.
      */
     internal fun findTotal(lines: List<String>): Double? {
-        val candidates = mutableListOf<Double>()
+        val strong = mutableListOf<Double>()
+        val weak = mutableListOf<Double>()
         lines.forEachIndexed { i, raw ->
-            val line = raw.uppercase()
-            if (notTotal.any { line.contains(it) && !line.contains("TOTAL A PAGAR") }) return@forEachIndexed
-            if (totalKeywords.none { line.contains(it) }) return@forEachIndexed
-            val amounts = amounts(raw).ifEmpty { lines.getOrNull(i + 1)?.let(::amounts).orEmpty() }
-            candidates += amounts
+            val line = normalize(raw)
+            if (isDiscarded(line)) return@forEachIndexed
+            val isStrong = strongTotal.containsMatchIn(line)
+            if (!isStrong && !anyTotal.containsMatchIn(line)) return@forEachIndexed
+            val own = amounts(raw)
+            val isHeader = own.isEmpty() && columnWords.findAll(line).count() >= 2
+            if (isHeader) return@forEachIndexed
+            val found = own.ifEmpty {
+                lines.getOrNull(i + 1)?.takeUnless { isDiscarded(normalize(it)) }?.let(::amounts).orEmpty()
+            }
+            // El total es el último importe de su línea: antes pueden ir unidades o la base.
+            found.lastOrNull()?.let { (if (isStrong) strong else weak) += it }
         }
-        return candidates.maxOrNull()?.takeIf { it > 0 && it < MAX_TOTAL }
+        return (strong.maxOrNull() ?: weak.maxOrNull())?.takeIf { it > 0 && it < MAX_TOTAL }
     }
+
+    private fun isDiscarded(line: String): Boolean =
+        notTotal.containsMatchIn(vatIncluded.replace(line, " ")) && !strongTotal.containsMatchIn(line)
 
     /** La primera línea con pinta de nombre: letras de sobra y nada de datos fiscales. */
     internal fun findStore(lines: List<String>): String? =
-        lines.take(STORE_LOOKAHEAD).firstOrNull { line ->
-            val upper = line.uppercase()
+        lines.take(STORE_LOOKAHEAD).firstNotNullOfOrNull { raw ->
+            val line = companySuffix.replace(raw, "").trim().trimEnd(',')
+            val upper = normalize(line)
             val letters = line.count { it.isLetter() }
-            letters >= 3 &&
-                letters >= line.count { it.isDigit() } * 2 &&
-                notStore.none { upper.contains(it) } &&
-                dateRegex.find(line) == null
+            line.takeIf {
+                letters >= 3 &&
+                    letters >= line.count { it.isDigit() } * 2 &&
+                    !notStore.containsMatchIn(upper) &&
+                    !postalCode.containsMatchIn(upper) &&
+                    !streetNumber.containsMatchIn(upper) &&
+                    datesIn(line).none()
+            }
         }?.let(::titleCase)?.take(MAX_STORE)
+
+    /** Mayúsculas y sin tildes: el OCR las pone y las quita. */
+    private fun normalize(s: String): String =
+        Normalizer.normalize(s.uppercase(), Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
 
     private fun amounts(line: String): List<Double> = amountRegex.findAll(line).mapNotNull { m ->
         val (whole, cents) = m.destructured
-        "${whole.replace(".", "").replace(" ", "")}.$cents".toDoubleOrNull()
+        "${whole.replace(".", "")}.$cents".toDoubleOrNull()
     }.toList()
 
     /** "MEDIA MARKT VALENCIA" -> "Media Markt Valencia"; lo que ya trae minúsculas se deja. */

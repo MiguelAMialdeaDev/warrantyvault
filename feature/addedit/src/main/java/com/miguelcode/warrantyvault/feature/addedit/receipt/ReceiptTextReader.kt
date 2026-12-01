@@ -30,6 +30,7 @@ class MlKitReceiptTextReader(private val context: Context) : ReceiptTextReader {
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
+            // Modelo aún sin descargar, móvil sin Play Services o imagen rota.
             null
         } finally {
             recognizer.close()

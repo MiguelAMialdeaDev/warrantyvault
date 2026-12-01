@@ -65,4 +65,47 @@ class ReceiptParserTest {
         assertNull(guess.purchaseDate)
         assertNull(guess.total)
     }
+
+    private fun total(vararg lines: String) = ReceiptParser.parse(lines.toList(), LocalDate.of(2026, 12, 1)).total
+    private fun store(vararg lines: String) = ReceiptParser.parse(lines.toList(), LocalDate.of(2026, 12, 1)).store
+    private fun date(vararg lines: String) = ReceiptParser.parse(lines.toList(), LocalDate.of(2026, 12, 1)).purchaseDate
+
+    @Test
+    fun `units before the price are not thousands`() {
+        assertEquals(599.0, total("DESCRIPCION CANT IMPORTE", "TELEVISOR LG 55\" 2 599,00", "TOTAL 599,00"))
+        assertEquals(189.0, total("ARTICULO PRECIO IMPORTE", "MONITOR AOC 27 189,00 189,00", "TOTAL 189,00"))
+    }
+
+    @Test
+    fun `total with VAT included is the total`() {
+        assertEquals(129.95, total("FREIDORA 129,95", "TOTAL IVA INCLUIDO 129,95"))
+        assertEquals(129.95, total("FREIDORA 129,95", "TOTAL (IVA INCL.) 129,95"))
+    }
+
+    @Test
+    fun `cash given and change are not the total`() {
+        assertEquals(47.5, total("TOTAL", "47,50", "ENTREGADO 50,00", "CAMBIO 2,50"))
+        assertEquals(null, total("TOTAL", "EFECTIVO 650,00"))
+    }
+
+    @Test
+    fun `subtotal, base and VAT amounts are ignored`() {
+        assertEquals(1299.95, total("SUBTOTAL 1.500,00", "BASE 1.074,34 IVA 21% 225,61", "TOTAL 1.299,95"))
+        assertEquals(12.99, total("TOTAL ARTICULOS 3,00", "TOTAL IVA 2,25", "TOTAL A PAGAR 12,99"))
+    }
+
+    @Test
+    fun `the company name is kept and the address skipped`() {
+        assertEquals("El Corte Ingles", store("EL CORTE INGLES, S.A.", "HERMOSILLA 112", "28009 MADRID"))
+        assertEquals("Leroy Merlin España", store("LEROY MERLIN ESPAÑA, S.L.U.", "C.C. BONAIRE"))
+        assertEquals("Televisores Y Hogar", store("TELEVISORES Y HOGAR SL"))
+        assertEquals("Hotel Astoria", store("HOTEL ASTORIA"))
+        assertEquals("Fnac", store("CALLE COLON 30", "46004 VALENCIA", "FNAC"))
+    }
+
+    @Test
+    fun `reads ISO dates and rejects mixed separators`() {
+        assertEquals(LocalDate.of(2026, 3, 14), date("2026-03-14 18:22"))
+        assertEquals(null, date("12.11-25"))
+    }
 }
