@@ -20,7 +20,7 @@
     <string name="settings_restore_purchases">Restore purchases</string>
     <string name="settings_restoring">Looking for your purchases…</string>
     <string name="settings_restore_done">Premium restored</string>
-    <string name="settings_restore_nothing">No active subscription on this Google account</string>
+    <string name="settings_restore_nothing">We found no active subscription on this Google account. Check your connection and your Play Store account.</string>
     <string name="settings_manage_subscription">Manage subscription</string>
     <string name="settings_contact">Contact</string>
     <string name="settings_contact_subject">WarrantyVault</string>

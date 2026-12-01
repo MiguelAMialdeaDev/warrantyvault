@@ -77,7 +77,9 @@ class BillingManager(
             }
             BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED -> {
                 // El usuario ya tiene la suscripción pero el flag local dice que no
-                // (reinstalación, móvil nuevo). No es un error: hay que restaurarla.
+                // (reinstalación, móvil nuevo). No es un error: hay que restaurarla. Se sale
+                // de "cargando" ya, por si la consulta falla.
+                _stateCode.value = STATE_IDLE
                 refreshPurchases()
             }
             else -> {
@@ -196,7 +198,8 @@ class BillingManager(
             // Billing 8 devuelve un QueryProductDetailsResult: los productos que Play no
             // encuentra van aparte (unfetchedProductList) en vez de desaparecer sin más.
             billingClient.queryProductDetailsAsync(params) { billingResult, queryResult ->
-                cont.resume(
+                // Play ha llegado a responder dos veces: la segunda cerraba la app.
+                if (cont.isActive) cont.resume(
                     Triple(billingResult, queryResult.productDetailsList, queryResult.unfetchedProductList)
                 )
             }
@@ -253,7 +256,7 @@ class BillingManager(
 
         val result = suspendCancellableCoroutine { cont ->
             billingClient.queryPurchasesAsync(params) { billingResult, purchasesList ->
-                cont.resume(billingResult to purchasesList)
+                if (cont.isActive) cont.resume(billingResult to purchasesList)
             }
         }
 
@@ -319,6 +322,9 @@ class BillingManager(
                 // Mismo filtro que la revalidación: una compra de otro paquete o de un
                 // producto que no es premium no se confirma ni da premium.
                 if (BillingRules.activePurchases(listOf(purchase), appContext.packageName, ::isAuthentic).isEmpty()) {
+                    // Sin aviso, quien acababa de pagar veía que no pasaba nada.
+                    _errorMessage.value = appContext.getString(R.string.billing_error_unverified)
+                    _stateCode.value = STATE_ERROR
                     return
                 }
                 if (purchase.isAcknowledged) {
@@ -351,7 +357,7 @@ class BillingManager(
 
             repeat(ACK_MAX_ATTEMPTS) { attempt ->
                 val result = suspendCancellableCoroutine { cont ->
-                    billingClient.acknowledgePurchase(params) { cont.resume(it) }
+                    billingClient.acknowledgePurchase(params) { if (cont.isActive) cont.resume(it) }
                 }
                 if (result.responseCode == BillingClient.BillingResponseCode.OK) {
                     grantPremium()

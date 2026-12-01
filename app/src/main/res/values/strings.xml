@@ -22,6 +22,7 @@
     <string name="billing_error_unavailable">Las suscripciones no están disponibles en este dispositivo.</string>
     <string name="billing_error_product_unavailable">El plan no está disponible ahora mismo. Inténtalo de nuevo en unos minutos.</string>
     <string name="billing_error_generic">No hemos podido completar la compra. No se te ha cobrado nada.</string>
+    <string name="billing_error_unverified">No hemos podido verificar tu compra. Si no se activa, Google Play la reembolsa sola en 3 días. Escríbenos desde Ajustes.</string>
     <string name="billing_purchase_pending">Tu pago está pendiente de confirmación. Activaremos Premium en cuanto Google Play lo apruebe.</string>
 
     <!-- PDF de garantías (WarrantyPdfExporter) -->

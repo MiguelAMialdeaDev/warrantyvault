@@ -211,7 +211,8 @@ fun PremiumScreen(
             Spacer(Modifier.height(8.dp))
             val uriHandler = LocalUriHandler.current
             if (alreadyPremium) {
-                // Quien ya paga necesita una salida clara para cambiar de plan o cancelar.
+                // Quien ya paga necesita una salida clara para cancelar (los planes son dos
+                // productos: para cambiar, se cancela uno y se contrata el otro al acabar).
                 // Play exige que sea fácil, y sin enlace había que buscarlo en Play Store.
                 val packageName = LocalContext.current.packageName
                 TextButton(onClick = { uriHandler.openUri(AppLinks.manageSubscriptions(packageName)) }) {
