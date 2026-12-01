@@ -14,8 +14,11 @@ interface WarrantyBackup {
     /** Importa un ZIP hecho con [exportZip]. Nunca sobrescribe ni borra lo que ya hay. */
     suspend fun importZip(sourceUri: String): Result<ImportSummary>
 
-    /** PDF con el resumen de las garantías y una página por ticket (Premium). */
-    suspend fun exportPdf(destinationUri: String): Result<Int>
+    /**
+     * PDF con el resumen de las garantías y una página por ticket (Premium). Con
+     * [warrantyId], solo esa: para llevar a la tienda sin enseñar el resto de compras.
+     */
+    suspend fun exportPdf(destinationUri: String, warrantyId: Long? = null): Result<Int>
 }
 
 data class ImportSummary(
@@ -23,7 +26,9 @@ data class ImportSummary(
     /** Ya existían (mismo producto y fechas): no se duplican. */
     val skippedDuplicates: Int,
     /** Entraron archivadas porque el plan gratuito ya estaba lleno. */
-    val archivedForLimit: Int
+    val archivedForLimit: Int,
+    /** Ya existían pero sin su foto (restauradas por Google): se les ha devuelto. */
+    val photosRestored: Int = 0
 )
 
 /** El fichero no es una copia de WarrantyVault o está dañado. */

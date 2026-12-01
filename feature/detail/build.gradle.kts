@@ -29,6 +29,7 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-tooling")
 
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.7.0")
+    implementation("androidx.activity:activity-compose:1.9.0")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.7.0")
     implementation("io.insert-koin:koin-androidx-compose:3.5.6")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.0")

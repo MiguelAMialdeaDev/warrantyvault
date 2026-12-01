@@ -6,8 +6,8 @@ import android.net.Uri
 import com.miguelcode.warrantyvault.domain.backup.ImportSummary
 import com.miguelcode.warrantyvault.domain.backup.InvalidBackupException
 import com.miguelcode.warrantyvault.domain.backup.WarrantyBackup
+import com.miguelcode.warrantyvault.domain.billing.BillingManagerContract
 import com.miguelcode.warrantyvault.domain.model.Result
-import com.miguelcode.warrantyvault.domain.model.Warranty
 import com.miguelcode.warrantyvault.domain.model.WarrantyTracking
 import com.miguelcode.warrantyvault.domain.repository.PreferencesRepository
 import com.miguelcode.warrantyvault.domain.repository.WarrantyRepository
@@ -15,8 +15,10 @@ import com.miguelcode.warrantyvault.domain.usecase.CheckPremiumLimitUseCase
 import com.miguelcode.warrantyvault.domain.usecase.SyncExpirationAlertsUseCase
 import com.miguelcode.warrantyvault.storage.OrphanPhotoSweeper
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -33,16 +35,15 @@ class WarrantyBackupImpl(
     private val repository: WarrantyRepository,
     private val preferences: PreferencesRepository,
     private val syncExpirationAlerts: SyncExpirationAlertsUseCase,
-    private val pdfExporter: WarrantyPdfExporter
+    private val pdfExporter: WarrantyPdfExporter,
+    private val billing: BillingManagerContract
 ) : WarrantyBackup {
 
     private val photosDir get() = File(context.filesDir, OrphanPhotoSweeper.PHOTOS_DIR_NAME)
 
     override suspend fun exportZip(destinationUri: String): Result<Int> = io {
         val warranties = repository.getAllWarranties().first()
-        val output = context.contentResolver.openOutputStream(Uri.parse(destinationUri))
-            ?: throw IOException("Cannot open destination")
-        output.use { raw ->
+        writeVia(destinationUri) { raw ->
             ZipOutputStream(raw.buffered()).use { zip ->
                 val entries = warranties.map { w ->
                     val photo = w.receiptPhotoPath?.let(::File)?.takeIf { it.isFile }
@@ -68,16 +69,33 @@ class WarrantyBackupImpl(
             val (json, photos) = unzip(sourceUri, workDir)
             val entries = BackupCodec.decode(json ?: throw InvalidBackupException("No warranties.json"))
 
-            val existing = repository.getAllWarranties().first()
-            val isPremium = preferences.isPremium()
+            val existing = repository.getAllWarranties().first().toMutableList()
             var usedSlots = repository.getCount()
+            val needsPremium = usedSlots + entries.count { !it.warranty.isArchived } >
+                CheckPremiumLimitUseCase.MAX_FREE_WARRANTIES
+            val isPremium = needsPremium && isPremiumAskingPlay()
             var imported = 0
             var duplicates = 0
             var archivedForLimit = 0
+            var photosRestored = 0
 
-            entries.forEach { (incoming, photoEntry) ->
-                if (existing.any { it.sameAs(incoming) }) {
+            ImportRules.inImportOrder(entries, LocalDate.now()).forEach { (incoming, photoEntry) ->
+                val match = ImportRules.findMatch(existing, incoming)
+                if (match != null) {
+                    // Cada garantía existente empareja con una sola de la copia: dos productos
+                    // iguales comprados el mismo día son dos garantías.
+                    existing -= match
                     duplicates++
+                    // La copia de Google devuelve las garantías sin sus fotos: se recuperan aquí.
+                    if (match.receiptPhotoPath?.let { File(it).isFile } != true) {
+                        val path = photoEntry?.let(photos::get)?.let(::adoptPhoto)
+                        if (path != null) {
+                            when (repository.updateWarranty(match.copy(receiptPhotoPath = path))) {
+                                is Result.Success -> photosRestored++
+                                is Result.Error -> File(path).delete()
+                            }
+                        }
+                    }
                     return@forEach
                 }
                 // Una copia de un usuario Premium no debe perderse al restaurarla en el
@@ -102,18 +120,45 @@ class WarrantyBackupImpl(
             }
             // Los avisos no viajan en la copia: se programan para lo recién importado.
             syncExpirationAlerts()
-            ImportSummary(imported, duplicates, archivedForLimit)
+            ImportSummary(imported, duplicates, archivedForLimit, photosRestored)
         } finally {
             workDir.deleteRecursively()
         }
     }
 
-    override suspend fun exportPdf(destinationUri: String): Result<Int> = io {
-        val warranties = repository.getAllWarranties().first()
-        val output = context.contentResolver.openOutputStream(Uri.parse(destinationUri))
-            ?: throw IOException("Cannot open destination")
-        output.use { pdfExporter.write(warranties, it) }
+    override suspend fun exportPdf(destinationUri: String, warrantyId: Long?): Result<Int> = io {
+        val all = repository.getAllWarranties().first()
+        val warranties = if (warrantyId == null) all else all.filter { it.id == warrantyId }
+        if (warranties.isEmpty() && warrantyId != null) throw IOException("Warranty not found")
+        writeVia(destinationUri) { pdfExporter.write(warranties, it, single = warrantyId != null) }
         warranties.size
+    }
+
+    /**
+     * Escribe primero en la caché y después copia: si algo falla a medias, el fichero que
+     * ya hubiera en el destino (quizá la copia anterior) sigue intacto.
+     */
+    private fun writeVia(destinationUri: String, write: (OutputStream) -> Unit) {
+        val temp = File.createTempFile("export_", null, context.cacheDir)
+        try {
+            temp.outputStream().use(write)
+            // "wt" trunca: sin ello, sobrescribir un fichero más largo deja bytes viejos.
+            val output = context.contentResolver.openOutputStream(Uri.parse(destinationUri), "wt")
+                ?: throw IOException("Cannot open destination")
+            output.use { out -> temp.inputStream().use { it.copyTo(out) } }
+        } finally {
+            temp.delete()
+        }
+    }
+
+    /**
+     * En un móvil nuevo Play puede no haber confirmado aún la suscripción. Sin esperar un
+     * momento, la importación archivaba garantías de quien sí paga.
+     */
+    private suspend fun isPremiumAskingPlay(): Boolean {
+        if (preferences.isPremium()) return true
+        billing.refreshPurchases()
+        return withTimeoutOrNull(PREMIUM_WAIT_MS) { preferences.isPremiumFlow.first { it } } == true
     }
 
     /**
@@ -164,11 +209,6 @@ class WarrantyBackupImpl(
         return runCatching { file.copyTo(dest); dest.absolutePath }.getOrNull()
     }
 
-    private fun Warranty.sameAs(other: Warranty) =
-        productName.equals(other.productName, ignoreCase = true) &&
-            purchaseDate == other.purchaseDate &&
-            warrantyEndDate == other.warrantyEndDate
-
     private fun readLimited(input: InputStream, max: Long): ByteArray =
         java.io.ByteArrayOutputStream().also { copyLimited(input, it, max) }.toByteArray()
 
@@ -184,20 +224,27 @@ class WarrantyBackupImpl(
         }
     }
 
-    private suspend fun <T> io(block: suspend () -> T): Result<T> = withContext(Dispatchers.IO) {
-        try {
-            Result.Success(block())
-        } catch (e: kotlinx.coroutines.CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Result.Error(e)
+    /**
+     * NonCancellable: salir de Ajustes cortaba la importación a medias, sin aviso y sin
+     * programar las alertas de lo ya importado.
+     */
+    private suspend fun <T> io(block: suspend () -> T): Result<T> =
+        withContext(Dispatchers.IO + NonCancellable) {
+            try {
+                Result.Success(block())
+            } catch (e: Exception) {
+                Result.Error(e)
+            } catch (e: OutOfMemoryError) {
+                // Un PDF con muchísimos tickets en un móvil con poca memoria.
+                Result.Error(IOException(e))
+            }
         }
-    }
 
     private companion object {
         const val MAX_JSON_BYTES = 5L * 1024 * 1024
         const val MAX_PHOTO_BYTES = 20L * 1024 * 1024
         const val MAX_TOTAL_BYTES = 1024L * 1024 * 1024
         const val MAX_PHOTOS = 5000
+        const val PREMIUM_WAIT_MS = 5_000L
     }
 }

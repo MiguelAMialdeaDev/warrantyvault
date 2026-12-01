@@ -22,6 +22,10 @@
     <string name="detail_tracking_limit">Ya tienes 3 garantías en uso. Hazte Premium o archiva otra para recuperar esta.</string>
     <string name="detail_tracking_archived_done">Archivada. Ya no te avisaremos ni cuenta para tu límite.</string>
 
+    <string name="detail_pdf">PDF para reclamar</string>
+    <string name="detail_pdf_premium">PDF para reclamar (Premium)</string>
+    <string name="detail_pdf_saved">PDF guardado.</string>
+
     <string name="detail_purchased_on">Comprado %1$s</string>
     <string name="detail_expires_on">Expira %1$s</string>
     <plurals name="detail_days_remaining_label">

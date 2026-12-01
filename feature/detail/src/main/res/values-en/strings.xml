@@ -22,6 +22,10 @@
     <string name="detail_tracking_limit">You already have 3 warranties in use. Go Premium or archive another one to bring this one back.</string>
     <string name="detail_tracking_archived_done">Archived. You will not get alerts and it does not count towards your limit.</string>
 
+    <string name="detail_pdf">PDF for claims</string>
+    <string name="detail_pdf_premium">PDF for claims (Premium)</string>
+    <string name="detail_pdf_saved">PDF saved.</string>
+
     <string name="detail_purchased_on">Purchased %1$s</string>
     <string name="detail_expires_on">Expires %1$s</string>
     <plurals name="detail_days_remaining_label">

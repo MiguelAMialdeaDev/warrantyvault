@@ -49,7 +49,8 @@ fun AppNavGraph(
             DetailScreen(
                 warrantyId = warrantyId,
                 onNavigateBack = { navController.popFrom(entry) },
-                onNavigateToEdit = { navController.navigateOnce(Screen.Edit.createRoute(it)) }
+                onNavigateToEdit = { navController.navigateOnce(Screen.Edit.createRoute(it)) },
+                onNavigateToPremium = { navController.navigateOnce(Screen.Premium.route) }
             )
         }
         composable(Screen.Add.route) { entry ->

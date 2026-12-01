@@ -1,9 +1,13 @@
 package com.miguelcode.warrantyvault.feature.detail
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
@@ -14,11 +18,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -53,9 +59,14 @@ fun DetailScreen(
     warrantyId: Long,
     onNavigateBack: () -> Unit,
     onNavigateToEdit: (Long) -> Unit,
+    onNavigateToPremium: () -> Unit,
     viewModel: DetailViewModel = koinViewModel { parametersOf(warrantyId) }
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val isPremium by viewModel.isPremium.collectAsStateWithLifecycle()
+    val pdfLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/pdf")
+    ) { uri -> uri?.let { viewModel.exportPdf(it.toString()) } }
     var showDeleteDialog by remember { mutableStateOf(false) }
     var viewerPhoto by remember { mutableStateOf<java.io.File?>(null) }
 
@@ -78,6 +89,7 @@ fun DetailScreen(
     val trackingText = when (state.trackingMessage) {
         TrackingMessage.Archived -> stringResource(R.string.detail_tracking_archived_done)
         TrackingMessage.LimitReached -> stringResource(R.string.detail_tracking_limit)
+        TrackingMessage.PdfSaved -> stringResource(R.string.detail_pdf_saved)
         TrackingMessage.Failed -> stringResource(R.string.detail_error_generic)
         null -> null
     }
@@ -177,6 +189,20 @@ fun DetailScreen(
                         enabled = !state.isUpdatingTracking,
                         onChange = viewModel::onTrackingChange
                     )
+                    OutlinedButton(
+                        onClick = {
+                            if (isPremium) pdfLauncher.launch(pdfFileName(warranty.productName))
+                            else onNavigateToPremium()
+                        },
+                        enabled = !state.isExportingPdf,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp)
+                    ) {
+                        Icon(Icons.Outlined.PictureAsPdf, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(if (isPremium) R.string.detail_pdf else R.string.detail_pdf_premium))
+                    }
                     Spacer(
                         modifier = Modifier
                             .height(32.dp)
@@ -197,3 +223,7 @@ fun DetailScreen(
         }
     }
 }
+
+/** "Lavadora Samsung" -> "lavadora-samsung.pdf"; sin caracteres que un proveedor rechace. */
+private fun pdfFileName(productName: String): String =
+    productName.lowercase().replace(Regex("[^\\p{L}\\p{N}]+"), "-").trim('-').ifEmpty { "warrantyvault" } + ".pdf"

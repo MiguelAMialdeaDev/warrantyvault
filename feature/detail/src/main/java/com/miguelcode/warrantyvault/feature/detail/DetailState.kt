@@ -11,8 +11,9 @@ data class DetailState(
     val notFound: Boolean = false,
     val error: String? = null,
     val isUpdatingTracking: Boolean = false,
-    /** Aviso pendiente de enseñar tras cambiar el seguimiento. */
+    val isExportingPdf: Boolean = false,
+    /** Aviso pendiente de enseñar tras cambiar el seguimiento o exportar el PDF. */
     val trackingMessage: TrackingMessage? = null
 )
 
-enum class TrackingMessage { Archived, LimitReached, Failed }
+enum class TrackingMessage { Archived, LimitReached, PdfSaved, Failed }

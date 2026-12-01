@@ -86,7 +86,7 @@ val repositoryModule = module {
     single<ReceiptTextReader> { MlKitReceiptTextReader(androidContext()) }
     single { ReviewPrompter(androidContext()) }
     single { WarrantyPdfExporter(androidContext()) }
-    single<WarrantyBackup> { WarrantyBackupImpl(androidContext(), get(), get(), get(), get()) }
+    single<WarrantyBackup> { WarrantyBackupImpl(androidContext(), get(), get(), get(), get(), get()) }
 }
 
 val useCaseModule = module {
@@ -107,7 +107,9 @@ val viewModelModule = module {
             warrantyId = parameters.get(),
             warrantyRepository = get(),
             deleteWarrantyUseCase = get(),
-            setTrackingUseCase = get()
+            setTrackingUseCase = get(),
+            backup = get(),
+            preferencesRepository = get()
         )
     }
     viewModel { parameters ->

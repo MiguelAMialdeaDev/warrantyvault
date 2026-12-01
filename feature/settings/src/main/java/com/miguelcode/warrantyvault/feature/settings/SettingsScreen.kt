@@ -41,6 +41,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -136,6 +137,10 @@ fun SettingsScreen(
                     if (s.skippedDuplicates > 0) {
                         append(' ')
                         append(res.getQuantityString(R.plurals.settings_backup_duplicates, s.skippedDuplicates, s.skippedDuplicates))
+                    }
+                    if (s.photosRestored > 0) {
+                        append(' ')
+                        append(res.getQuantityString(R.plurals.settings_backup_photos_restored, s.photosRestored, s.photosRestored))
                     }
                     if (s.archivedForLimit > 0) {
                         append(' ')
@@ -370,6 +375,7 @@ fun SettingsScreen(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
             ) {
                 Column {
+                    if (backupBusy) LinearProgressIndicator(Modifier.fillMaxWidth())
                     SettingsLinkRow(
                         icon = Icons.Outlined.Backup,
                         label = stringResource(R.string.settings_backup_export),

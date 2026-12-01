@@ -25,7 +25,10 @@
 
     <!-- Warranty PDF (WarrantyPdfExporter) -->
     <string name="pdf_title">My warranties</string>
-    <string name="pdf_generated_on">Generated on %1$s with WarrantyVault · %2$d warranties</string>
+    <plurals name="pdf_generated_on">
+        <item quantity="one">Generated on %1$s with WarrantyVault · %2$d warranty</item>
+        <item quantity="other">Generated on %1$s with WarrantyVault · %2$d warranties</item>
+    </plurals>
     <string name="pdf_col_product">Product</string>
     <string name="pdf_col_store">Store</string>
     <string name="pdf_col_purchase">Purchased</string>

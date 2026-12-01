@@ -2,16 +2,20 @@ package com.miguelcode.warrantyvault.feature.detail
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.miguelcode.warrantyvault.domain.backup.WarrantyBackup
 import com.miguelcode.warrantyvault.domain.model.Result
+import com.miguelcode.warrantyvault.domain.repository.PreferencesRepository
 import com.miguelcode.warrantyvault.domain.repository.WarrantyRepository
 import com.miguelcode.warrantyvault.domain.usecase.DeleteWarrantyUseCase
 import com.miguelcode.warrantyvault.domain.usecase.PremiumLimitReachedException
 import com.miguelcode.warrantyvault.domain.usecase.SetWarrantyTrackingUseCase
 import com.miguelcode.warrantyvault.domain.model.WarrantyTracking
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -19,11 +23,17 @@ class DetailViewModel(
     private val warrantyId: Long,
     private val warrantyRepository: WarrantyRepository,
     private val deleteWarrantyUseCase: DeleteWarrantyUseCase,
-    private val setTrackingUseCase: SetWarrantyTrackingUseCase
+    private val setTrackingUseCase: SetWarrantyTrackingUseCase,
+    private val backup: WarrantyBackup,
+    private val preferencesRepository: PreferencesRepository
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(DetailState())
     val state: StateFlow<DetailState> = _state.asStateFlow()
+
+    /** El PDF para reclamar es de Premium; sin él se ofrece ir a la pantalla de planes. */
+    val isPremium: StateFlow<Boolean> = preferencesRepository.isPremiumFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     init {
         observeWarranty()
@@ -69,6 +79,21 @@ class DetailViewModel(
             }
             // La garantía en pantalla se actualiza sola: el Flow de Room re-emite.
             _state.update { it.copy(isUpdatingTracking = false, trackingMessage = message) }
+        }
+    }
+
+    /** PDF solo de esta garantía, para llevar a la tienda o al servicio técnico. */
+    fun exportPdf(uri: String) {
+        if (_state.value.isExportingPdf) return
+        _state.update { it.copy(isExportingPdf = true) }
+        viewModelScope.launch {
+            val message = when {
+                // Se lee de nuevo: el selector de documentos puede tardar o matar el proceso.
+                !preferencesRepository.isPremium() -> TrackingMessage.Failed
+                backup.exportPdf(uri, warrantyId) is Result.Success -> TrackingMessage.PdfSaved
+                else -> TrackingMessage.Failed
+            }
+            _state.update { it.copy(isExportingPdf = false, trackingMessage = message) }
         }
     }
 
