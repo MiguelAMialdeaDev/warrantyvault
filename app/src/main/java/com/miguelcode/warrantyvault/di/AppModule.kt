@@ -1,5 +1,7 @@
 package com.miguelcode.warrantyvault.di
 
+import android.content.Context
+import android.telephony.TelephonyManager
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
@@ -126,12 +128,18 @@ val viewModelModule = module {
             savedStateHandle = parameters.getOrNull(),
             receiptReader = get(),
             isPremiumFlow = get<PreferencesRepository>().isPremiumFlow,
-            isSpain = { Locale.getDefault().country == "ES" }
+            isSpain = { isSpain(androidContext()) }
         )
     }
     viewModel { OnboardingViewModel(get(), get()) }
     viewModel { PremiumViewModel(get(), get(), get()) }
     viewModel { SettingsViewModel(get(), get(), get(), get()) }
+}
+
+/** La SIM manda; sin ella, el idioma: hay quien vive en España con el móvil en inglés. */
+private fun isSpain(context: Context): Boolean {
+    val sim = context.getSystemService(TelephonyManager::class.java)?.simCountryIso.orEmpty()
+    return (sim.ifEmpty { Locale.getDefault().country }).equals("ES", ignoreCase = true)
 }
 
 val appModules = listOf(databaseModule, repositoryModule, useCaseModule, viewModelModule)

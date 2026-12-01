@@ -39,9 +39,14 @@ class NotificationSchedulerImpl(
 
     override fun scheduleExpirationAlerts(warranty: Warranty) {
         val today = LocalDate.now()
-        deliveredAlerts.startCheckingIfNeeded(today)
+        val clockWentBack = deliveredAlerts.startChecking(today)
         if (dailyEnsured.compareAndSet(false, true)) {
-            enqueueDaily(workManager, ExistingPeriodicWorkPolicy.KEEP)
+            // Con el reloj adelantado y devuelto, el diario quedaba fijado en el futuro y la
+            // app sin avisos hasta entonces: en ese caso se vuelve a apuntar a las 9:00.
+            enqueueDaily(
+                workManager,
+                if (clockWentBack) ExistingPeriodicWorkPolicy.UPDATE else ExistingPeriodicWorkPolicy.KEEP
+            )
         }
         val due = AlertRules.due(
             endDate = warranty.warrantyEndDate,

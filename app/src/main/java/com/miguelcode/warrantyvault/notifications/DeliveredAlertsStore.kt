@@ -47,9 +47,16 @@ class DeliveredAlertsStore(context: Context) {
         prefs.edit().putLong(KEY_LAST_CHECK, day.toEpochDay()).apply()
     }
 
-    /** Fija el punto de partida la primera vez, para no perder avisos si tarda en revisarse. */
-    fun startCheckingIfNeeded(today: LocalDate) {
-        if (lastCheck() == null) setLastCheck(today)
+    /**
+     * Fija el punto de partida la primera vez, para no perder avisos si tarda en revisarse.
+     * Devuelve true si la última revisión quedó en el futuro: alguien adelantó el reloj y lo
+     * devolvió, y sin corregirla no habría avisos hasta esa fecha.
+     */
+    fun startChecking(today: LocalDate): Boolean {
+        val last = lastCheck()
+        val inFuture = last != null && last.isAfter(today)
+        if (last == null || inFuture) setLastCheck(today)
+        return inFuture
     }
 
     private fun keyFor(warrantyId: Long, daysBefore: Long) = "$warrantyId$SEPARATOR$daysBefore"

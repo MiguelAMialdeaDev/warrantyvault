@@ -149,17 +149,22 @@ class PreferencesRepositoryImpl(
 
     override suspend fun syncNotificationsWithPermission(granted: Boolean): Boolean {
         var turnedOn = false
-        context.dataStore.edit {
-            if (!granted) {
-                if (it[KEY_NOTIFICATIONS_ENABLED] != false) {
-                    it[KEY_NOTIFICATIONS_ENABLED] = false
-                    it[KEY_NOTIFICATIONS_OFF_BY_SYSTEM] = true
+        // Corre en cada vuelta a primer plano: un fallo de disco no debe cerrar la app.
+        try {
+            context.dataStore.edit {
+                if (!granted) {
+                    if (it[KEY_NOTIFICATIONS_ENABLED] != false) {
+                        it[KEY_NOTIFICATIONS_ENABLED] = false
+                        it[KEY_NOTIFICATIONS_OFF_BY_SYSTEM] = true
+                    }
+                } else if (it[KEY_NOTIFICATIONS_OFF_BY_SYSTEM] == true) {
+                    it[KEY_NOTIFICATIONS_ENABLED] = true
+                    it.remove(KEY_NOTIFICATIONS_OFF_BY_SYSTEM)
+                    turnedOn = true
                 }
-            } else if (it[KEY_NOTIFICATIONS_OFF_BY_SYSTEM] == true) {
-                it[KEY_NOTIFICATIONS_ENABLED] = true
-                it.remove(KEY_NOTIFICATIONS_OFF_BY_SYSTEM)
-                turnedOn = true
             }
+        } catch (_: IOException) {
+            return false
         }
         return turnedOn
     }

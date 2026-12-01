@@ -26,6 +26,8 @@ object ReceiptParser {
     // Los millares van con punto. Con espacio, "CANT 2  599,00" se leía como 2.599,00.
     private val amountRegex = Regex("""(?<![\d.,])(\d{1,3}(?:\.\d{3})+|\d+)[.,](\d{2})(?![\d%])(?!\s?%)""")
 
+    private val ambiguousThousands = Regex("""(?<![\d.,])\d{1,3}\s\d{3}[.,]\d{2}(?!\d)""")
+
     // Cabeceras con varias columnas: no llevan el importe, aunque digan TOTAL o IMPORTE.
     private val columnWords = Regex("""\b(DESCRIPCION|ARTICULO|ARTICULOS|CONCEPTO|CANT|CANTIDAD|UDS|UNID|UNIDADES|PRECIO|PVP|IMPORTE)\b""")
     private val strongTotal = Regex("""\b(TOTAL A PAGAR|IMPORTE TOTAL|TOTAL COMPRA|TOTAL EUR|TOTAL EUROS|TOTAL IVA INCLUIDO|TOTAL CON IVA)\b""")
@@ -93,8 +95,10 @@ object ReceiptParser {
             val found = own.ifEmpty {
                 lines.getOrNull(i + 1)?.takeUnless { isDiscarded(normalize(it)) }?.let(::amounts).orEmpty()
             }
-            // El total es el último importe de su línea: antes pueden ir unidades o la base.
-            found.lastOrNull()?.let { (if (isStrong) strong else weak) += it }
+            // "TOTAL 1 299,00" puede ser 1.299 o una unidad de 299: mejor no proponer nada.
+            if (own.isNotEmpty() && ambiguousThousands.containsMatchIn(line)) return@forEachIndexed
+            // El mayor de la línea: el IVA desglosado detrás siempre es menor.
+            found.maxOrNull()?.let { (if (isStrong) strong else weak) += it }
         }
         return (strong.maxOrNull() ?: weak.maxOrNull())?.takeIf { it > 0 && it < MAX_TOTAL }
     }

@@ -108,4 +108,10 @@ class ReceiptParserTest {
         assertEquals(LocalDate.of(2026, 3, 14), date("2026-03-14 18:22"))
         assertEquals(null, date("12.11-25"))
     }
+
+    @Test
+    fun `VAT after the total is not the total and spaced thousands are not guessed`() {
+        assertEquals(599.0, total("TOTAL 599,00 IVA 21% 103,90"))
+        assertEquals(null, total("TOTAL 1 299,00"))
+    }
 }

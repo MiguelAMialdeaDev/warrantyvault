@@ -207,7 +207,8 @@ fun AddEditScreen(
                             throw e
                         } catch (_: Exception) {
                             launchCamera()
-                            snackbarHostState.showSnackbar(scanUnavailableMessage)
+                            // Aparte: showSnackbar espera a cerrarse y dejaría la carga puesta.
+                            scope.launch { snackbarHostState.showSnackbar(scanUnavailableMessage) }
                         } finally {
                             startingScan = false
                         }

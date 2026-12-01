@@ -37,6 +37,8 @@ class WarrantyExpirationWorker(
 
     override suspend fun doWork(): Result {
         val result = check()
+        // Reintentar con una fecha ya fijada esperaba hasta mañana en vez de unos segundos.
+        if (result == Result.retry()) return result
         // La revisión diaria vuelve a apuntar a las 9:00 locales, haya corrido tarde o en
         // otra zona horaria.
         if (preferencesRepository.notificationsEnabledFlow.first()) {
