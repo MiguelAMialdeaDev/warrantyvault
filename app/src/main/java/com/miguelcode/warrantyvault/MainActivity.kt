@@ -12,7 +12,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -30,8 +29,8 @@ import androidx.navigation.compose.rememberNavController
 import com.miguelcode.warrantyvault.domain.billing.BillingManagerContract
 import com.miguelcode.warrantyvault.domain.repository.PreferencesRepository
 import com.miguelcode.warrantyvault.domain.repository.WarrantyRepository
-import kotlinx.coroutines.flow.catch
 import com.miguelcode.warrantyvault.review.ReviewPrompter
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import com.miguelcode.warrantyvault.domain.usecase.SyncExpirationAlertsUseCase
@@ -166,21 +165,9 @@ class MainActivity : ComponentActivity() {
                                 navController.navigate(Screen.Detail.createRoute(id)) {
                                     launchSingleTop = true
                                 }
-                                previous = count
                             }
-                    }
-                    val navController = rememberNavController()
-                    AppNavGraph(navController = navController, onboardingDone = onboardingDone!!)
-                    val warrantyToOpen by pendingWarrantyId
-                    LaunchedEffect(warrantyToOpen, onboardingDone) {
-                        val id = warrantyToOpen ?: return@LaunchedEffect
-                        // Sin onboarding hecho no hay garantías que abrir: se descarta.
-                        if (onboardingDone == true) {
-                            navController.navigate(Screen.Detail.createRoute(id)) {
-                                launchSingleTop = true
-                            }
+                            pendingWarrantyId.value = null
                         }
-                        pendingWarrantyId.value = null
                     }
                 }
             }
@@ -207,10 +194,10 @@ class MainActivity : ComponentActivity() {
         // Play sin pasar por la nuestra. Al volver a primer plano revalidamos, que es
         // el único momento fiable para enterarnos.
         billingManager.refreshPurchases()
-    }
-
         // El usuario puede quitar o conceder los avisos en los ajustes del sistema y volver.
         syncNotificationPreferenceWithSystem()
+    }
+
     /**
      * Con el modo "sistema" no se toca nada: de eso ya se encarga `values-night`. Solo
      * cuando el usuario ha forzado claro u oscuro desde Ajustes hace falta sustituir el
