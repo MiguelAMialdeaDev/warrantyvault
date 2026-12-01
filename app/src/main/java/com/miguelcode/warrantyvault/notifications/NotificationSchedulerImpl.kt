@@ -3,98 +3,107 @@ package com.miguelcode.warrantyvault.notifications
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
-import android.os.Build
-import androidx.work.Data
-import com.miguelcode.warrantyvault.R
+import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
+import com.miguelcode.warrantyvault.R
 import com.miguelcode.warrantyvault.domain.model.Warranty
 import com.miguelcode.warrantyvault.domain.notification.NotificationScheduler
-import java.time.Instant
-import java.time.ZoneId
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZonedDateTime
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
+/**
+ * Un único trabajo diario revisa todas las garantías. Hasta la 1.0.4 había un trabajo por
+ * garantía y aviso, con esperas de hasta años, y WorkManager solo entrega 20 trabajos a la
+ * vez al sistema: con 6 garantías los 20 huecos quedaban ocupados por avisos lejanos y los
+ * que vencían antes no salían con la app cerrada. La revisión diaria no depende de cuántas
+ * garantías haya, recupera los avisos perdidos y sigue la hora local al viajar.
+ */
 class NotificationSchedulerImpl(
     private val context: Context,
     private val deliveredAlerts: DeliveredAlertsStore
 ) : NotificationScheduler {
 
     private val workManager = WorkManager.getInstance(context)
+    private val dailyEnsured = AtomicBoolean(false)
 
     init {
         createChannel()
+        workManager.cancelAllWorkByTag(NotificationConstants.LEGACY_WORK_TAG)
     }
 
     override fun scheduleExpirationAlerts(warranty: Warranty) {
-        val endDate = warranty.warrantyEndDate
-
-        // AlertRules decide qué avisos tocan: se saltan los de días pasados y los ya
-        // mostrados (reprogramarlos los haría reaparecer al abrir la app tras descartarlos),
-        // y el de hoy cuya hora ya pasó sale con espera 0 en vez de perderse.
-        AlertRules.plan(
-            endDate = endDate,
-            now = Instant.now(),
-            zone = ZoneId.systemDefault(),
+        val today = LocalDate.now()
+        deliveredAlerts.startCheckingIfNeeded(today)
+        if (dailyEnsured.compareAndSet(false, true)) {
+            enqueueDaily(workManager, ExistingPeriodicWorkPolicy.KEEP)
+        }
+        val due = AlertRules.due(
+            endDate = warranty.warrantyEndDate,
+            today = today,
+            lastCheck = deliveredAlerts.lastCheck() ?: today,
             isDelivered = { deliveredAlerts.isDelivered(warranty.id, it) }
-        ).forEach { (daysBefore, delayMillis) ->
-            val inputData = Data.Builder()
-                .putLong(NotificationConstants.INPUT_WARRANTY_ID, warranty.id)
-                .putLong(NotificationConstants.INPUT_DAYS_LEFT, daysBefore)
-                .putLong(NotificationConstants.INPUT_END_DATE_EPOCH_DAY, endDate.toEpochDay())
-                .build()
-
-            val workRequest = OneTimeWorkRequestBuilder<WarrantyExpirationWorker>()
-                .setInitialDelay(delayMillis, TimeUnit.MILLISECONDS)
-                .setInputData(inputData)
-                .addTag(tagFor(warranty.id))
-                .addTag(NotificationConstants.WORK_TAG_ALL)
-                .build()
-
-            // Trabajo único por (garantía, aviso) con KEEP: reprogramar en cada arranque
-            // ya no duplica ni destruye un aviso pendiente. Esa idempotencia es la que
-            // antes daba el cancelAll() del sync, que a cambio perdía los avisos del día.
+        )
+        if (due.isNotEmpty() && AlertRules.isAlertTime(LocalTime.now())) {
+            // REPLACE con una espera corta: al sincronizar muchas de golpe, sale una sola
+            // revisión cuando ya están todas.
             workManager.enqueueUniqueWork(
-                uniqueNameFor(warranty.id, daysBefore),
-                ExistingWorkPolicy.KEEP,
-                workRequest
+                NotificationConstants.NOW_WORK_NAME,
+                ExistingWorkPolicy.REPLACE,
+                OneTimeWorkRequestBuilder<WarrantyExpirationWorker>()
+                    .setInitialDelay(NOW_DELAY_SECONDS, TimeUnit.SECONDS)
+                    .build()
             )
         }
     }
 
+    /** La revisión lee Room, así que una garantía borrada o archivada deja de avisar sola. */
     override fun cancelAlerts(warrantyId: Long, forgetDelivered: Boolean) {
-        workManager.cancelAllWorkByTag(tagFor(warrantyId))
         // Al borrar la garantía o cambiar su fecha de fin, el registro de avisos entregados
         // ya no sirve y se borra. Si la fecha no cambió se conserva: borrarlo hacía
         // reaparecer el aviso de hoy al corregir, por ejemplo, las notas.
         if (forgetDelivered) deliveredAlerts.clearFor(warrantyId)
     }
 
-    /**
-     * Cancela las alertas de todas las garantías de una vez, sin tocar ningún otro
-     * trabajo encolado por la app o por sus librerías: solo se borra lo que lleva
-     * nuestro tag común.
-     */
     override fun cancelAll() {
-        workManager.cancelAllWorkByTag(NotificationConstants.WORK_TAG_ALL)
+        dailyEnsured.set(false)
+        workManager.cancelUniqueWork(NotificationConstants.DAILY_WORK_NAME)
+        workManager.cancelUniqueWork(NotificationConstants.NOW_WORK_NAME)
     }
 
-    private fun tagFor(warrantyId: Long) = "${NotificationConstants.WORK_TAG_PREFIX}$warrantyId"
-
-    private fun uniqueNameFor(warrantyId: Long, daysBefore: Long) =
-        "${NotificationConstants.WORK_TAG_PREFIX}${warrantyId}_$daysBefore"
-
     private fun createChannel() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                NotificationConstants.CHANNEL_ID,
-                context.getString(R.string.notif_channel_name),
-                NotificationManager.IMPORTANCE_HIGH
-            ).apply {
-                description = context.getString(R.string.notif_channel_description)
-            }
-            val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            manager.createNotificationChannel(channel)
+        val channel = NotificationChannel(
+            NotificationConstants.CHANNEL_ID,
+            context.getString(R.string.notif_channel_name),
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            description = context.getString(R.string.notif_channel_description)
+        }
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        manager.createNotificationChannel(channel)
+    }
+
+    internal companion object {
+        private const val NOW_DELAY_SECONDS = 2L
+
+        /**
+         * Con UPDATE, el propio worker vuelve a apuntar a las 9:00 al terminar: un trabajo
+         * periódico a secas arrastra los retrasos de Doze y se va corriendo de hora.
+         */
+        fun enqueueDaily(workManager: WorkManager, policy: ExistingPeriodicWorkPolicy) {
+            val next = AlertRules.nextCheck(ZonedDateTime.now()).toInstant().toEpochMilli()
+            workManager.enqueueUniquePeriodicWork(
+                NotificationConstants.DAILY_WORK_NAME,
+                policy,
+                PeriodicWorkRequestBuilder<WarrantyExpirationWorker>(1, TimeUnit.DAYS)
+                    .setNextScheduleTimeOverride(next)
+                    .build()
+            )
         }
     }
 }

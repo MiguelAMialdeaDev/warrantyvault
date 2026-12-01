@@ -1,28 +1,30 @@
 package com.miguelcode.warrantyvault.notifications
 
-import android.Manifest
+import android.annotation.SuppressLint
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.os.Build
-import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.work.CoroutineWorker
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.miguelcode.warrantyvault.R
 import com.miguelcode.warrantyvault.domain.analytics.AnalyticsEvents
 import com.miguelcode.warrantyvault.domain.analytics.AnalyticsTracker
-import com.miguelcode.warrantyvault.domain.model.Result as DomainResult
 import com.miguelcode.warrantyvault.domain.repository.PreferencesRepository
 import com.miguelcode.warrantyvault.domain.repository.WarrantyRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import java.time.LocalDate
+import java.time.LocalTime
+import java.time.temporal.ChronoUnit
 
+/** Revisa todas las garantías y muestra los avisos que tocan (ver NotificationSchedulerImpl). */
 class WarrantyExpirationWorker(
     context: Context,
     params: WorkerParameters
@@ -34,58 +36,63 @@ class WarrantyExpirationWorker(
     private val warrantyRepository: WarrantyRepository by inject()
 
     override suspend fun doWork(): Result {
-        val warrantyId = inputData.getLong(NotificationConstants.INPUT_WARRANTY_ID, -1)
-        if (warrantyId < 0) return Result.failure()
-
-        // La garantía se lee de Room en vez de llevar el nombre en el trabajo programado.
-        // Así la base de datos de WorkManager no guarda el nombre del producto (seguía ahí
-        // días después de borrar la garantía) y un aviso que se cuela tras borrarla o
-        // cambiar su fecha ya no se muestra.
-        val warranty = (warrantyRepository.getWarrantyById(warrantyId) as? DomainResult.Success)?.data
-        val endDateEpochDay = inputData.getLong(NotificationConstants.INPUT_END_DATE_EPOCH_DAY, NO_END_DATE)
-        // Ver AlertRules.decide: garantía borrada, interruptor apagado, fecha cambiada o
-        // ya vencida descartan el aviso. Los días se recalculan contra el reloj real
-        // porque Doze puede retrasar la ejecución días.
-        val decision = AlertRules.decide(
-            scheduledEndEpochDay = endDateEpochDay.takeIf { it != NO_END_DATE },
-            currentEndDate = warranty?.warrantyEndDate,
-            today = LocalDate.now(),
-            notificationsEnabled = warranty != null && preferencesRepository.notificationsEnabledFlow.first(),
-            legacyDaysLeft = inputData.getLong(NotificationConstants.INPUT_DAYS_LEFT, 0)
-        )
-        if (warranty == null || decision !is AlertRules.Decision.Show) return Result.success()
-        val productName = warranty.productName
-        val daysLeft = decision.daysLeft
-
-        val scheduledDaysBefore = inputData.getLong(NotificationConstants.INPUT_DAYS_LEFT, 0)
-        val shown = showNotification(warrantyId, productName, daysLeft)
-        // Se marca con la antelación con la que se programó, no con los días reales: es la
-        // que identifica el aviso y la que consulta el scheduler para no repetirlo.
-        if (shown) deliveredAlerts.markDelivered(warrantyId, scheduledDaysBefore)
-        // Solo cuenta como entregada si de verdad se publicó: con el permiso denegado la
-        // métrica reportaba avisos que el usuario nunca llegó a ver.
-        if (shown) {
-            analytics.logEvent(
-                AnalyticsEvents.NOTIFICATION_RECEIVED,
-                mapOf("days_left" to daysLeft)
+        val result = check()
+        // La revisión diaria vuelve a apuntar a las 9:00 locales, haya corrido tarde o en
+        // otra zona horaria.
+        if (preferencesRepository.notificationsEnabledFlow.first()) {
+            NotificationSchedulerImpl.enqueueDaily(
+                WorkManager.getInstance(applicationContext),
+                ExistingPeriodicWorkPolicy.UPDATE
             )
         }
+        return result
+    }
+
+    private suspend fun check(): Result {
+        if (!preferencesRepository.notificationsEnabledFlow.first()) return Result.success()
+        // Al viajar hacia el oeste, las 9:00 de antes pueden ser las 3:00 de ahora.
+        if (!AlertRules.isAlertTime(LocalTime.now())) return Result.success()
+        // Sin permiso o con el canal apagado no se marca nada como entregado ni avanza la
+        // última revisión: cuando el usuario los vuelva a permitir, sale lo pendiente.
+        if (!canNotify()) return Result.success()
+
+        val today = LocalDate.now()
+        val lastCheck = deliveredAlerts.lastCheck() ?: today
+        // Un fallo pasajero de la base de datos se reintenta en lugar de perder los avisos.
+        val warranties = try {
+            warrantyRepository.getAllWarranties().first()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            return Result.retry()
+        }
+        warranties.filterNot { it.isArchived }.forEach { warranty ->
+            val due = AlertRules.due(warranty.warrantyEndDate, today, lastCheck, isDelivered = {
+                deliveredAlerts.isDelivered(warranty.id, it)
+            })
+            if (due.isEmpty()) return@forEach
+            val daysLeft = ChronoUnit.DAYS.between(today, warranty.warrantyEndDate)
+            // Si se acumularon varios, uno solo con los días reales.
+            showNotification(warranty.id, warranty.productName, daysLeft)
+            due.forEach { deliveredAlerts.markDelivered(warranty.id, it) }
+            analytics.logEvent(AnalyticsEvents.NOTIFICATION_RECEIVED, mapOf("days_left" to daysLeft))
+        }
+        deliveredAlerts.setLastCheck(today)
         return Result.success()
     }
 
-    private fun showNotification(warrantyId: Long, productName: String, daysLeft: Long): Boolean {
-        val context = applicationContext
+    /** Permiso (Android 13+), interruptor de la app en el sistema y canal. */
+    private fun canNotify(): Boolean {
+        val manager = NotificationManagerCompat.from(applicationContext)
+        val channel = manager.getNotificationChannel(NotificationConstants.CHANNEL_ID)
+        return manager.areNotificationsEnabled() &&
+            channel?.importance != NotificationManager.IMPORTANCE_NONE
+    }
 
-        // Check permission for Android 13+
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (ActivityCompat.checkSelfPermission(
-                    context,
-                    Manifest.permission.POST_NOTIFICATIONS
-                ) != PackageManager.PERMISSION_GRANTED
-            ) {
-                return false
-            }
-        }
+    // El permiso lo comprueba canNotify() antes de llegar aquí.
+    @SuppressLint("MissingPermission")
+    private fun showNotification(warrantyId: Long, productName: String, daysLeft: Long) {
+        val context = applicationContext
 
         // Tocar el aviso lleva a la garantía que vence, no a la lista: es lo que el
         // usuario quiere ver en ese momento. Va por el alias no exportado para que
@@ -141,13 +148,9 @@ class WarrantyExpirationWorker(
             notificationIdFor(warrantyId, daysLeft),
             notification
         )
-        return true
     }
 
     internal companion object {
-        /** Centinela: `Data.getLong` no distingue "ausente" de un valor legítimo. */
-        private const val NO_END_DATE = Long.MIN_VALUE
-
         /**
          * Id único por garantía y día de aviso. Concatenar los dos números como texto
          * chocaba: la garantía 1 a 14 días y la 11 a 4 días daban "114", y un aviso

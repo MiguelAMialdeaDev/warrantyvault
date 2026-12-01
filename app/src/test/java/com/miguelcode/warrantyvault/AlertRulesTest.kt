@@ -1,12 +1,12 @@
 package com.miguelcode.warrantyvault
 
 import com.miguelcode.warrantyvault.notifications.AlertRules
-import com.miguelcode.warrantyvault.notifications.AlertRules.Decision
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.Duration
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
@@ -14,90 +14,71 @@ class AlertRulesTest {
 
     private val zone = ZoneId.of("Europe/Madrid")
     private val today = LocalDate.of(2026, 11, 27)
+    private val yesterday = today.minusDays(1)
 
-    private fun at(hour: Int, minute: Int = 0) =
-        ZonedDateTime.of(today.atTime(hour, minute), zone).toInstant()
+    private fun due(
+        endDate: LocalDate,
+        lastCheck: LocalDate = yesterday,
+        delivered: Set<Long> = emptySet()
+    ) = AlertRules.due(endDate, today, lastCheck, isDelivered = { it in delivered })
 
     @Test
-    fun `plans the four alerts at 9 for a warranty far from its end`() {
-        val plan = AlertRules.plan(today.plusDays(60), at(12), zone, isDelivered = { false })
-
-        assertEquals(listOf(30L, 14L, 7L, 1L), plan.map { it.daysBefore })
-        // El de 30 días cae dentro de 30 días a las 9:00, contando desde hoy a las 12:00.
-        val expected = Duration.between(at(12), ZonedDateTime.of(today.plusDays(30).atTime(9, 0), zone))
-        assertEquals(expected.toMillis(), plan.first().delayMillis)
+    fun `each alert is due exactly on its day`() {
+        listOf(30L, 14L, 7L, 1L).forEach { days ->
+            assertEquals(listOf(days), due(today.plusDays(days)))
+        }
     }
 
     @Test
-    fun `skips alerts whose day has already passed`() {
-        val plan = AlertRules.plan(today.plusDays(10), at(12), zone, isDelivered = { false })
-
-        assertEquals(listOf(7L, 1L), plan.map { it.daysBefore })
+    fun `nothing is due between alert days`() {
+        assertTrue(due(today.plusDays(60)).isEmpty())
+        assertTrue(due(today.plusDays(20)).isEmpty())
     }
 
     @Test
-    fun `today's alert after 9 fires right away instead of being lost`() {
-        val plan = AlertRules.plan(today.plusDays(30), at(13, 26), zone, isDelivered = { false })
-
-        assertEquals(30L, plan.first().daysBefore)
-        assertEquals(0L, plan.first().delayMillis)
+    fun `an alert already shown is not due again`() {
+        assertTrue(due(today.plusDays(30), delivered = setOf(30L)).isEmpty())
     }
 
     @Test
-    fun `today's alert before 9 waits until 9`() {
-        val plan = AlertRules.plan(today.plusDays(30), at(0, 25), zone, isDelivered = { false })
-
-        assertEquals(Duration.ofMinutes(8 * 60 + 35).toMillis(), plan.first().delayMillis)
+    fun `a warranty added late does not bring back alerts older than the last check`() {
+        assertTrue(due(today.plusDays(5), lastCheck = today).isEmpty())
     }
 
     @Test
-    fun `an alert already shown is not planned again`() {
-        val plan = AlertRules.plan(today.plusDays(30), at(13), zone, isDelivered = { it == 30L })
-
-        assertEquals(listOf(14L, 7L, 1L), plan.map { it.daysBefore })
+    fun `alerts missed since the last check are recovered together`() {
+        // Última revisión hace 40 días: cayeron los de 30, 14 y 7.
+        assertEquals(listOf(30L, 14L, 7L), due(today.plusDays(3), lastCheck = today.minusDays(40)))
     }
 
     @Test
-    fun `nothing is planned for an expired warranty`() {
-        assertTrue(AlertRules.plan(today.minusDays(1), at(10), zone, isDelivered = { false }).isEmpty())
+    fun `nothing is due for an expired warranty`() {
+        assertTrue(due(yesterday, lastCheck = today.minusDays(40)).isEmpty())
     }
 
     @Test
-    fun `shows the real days left even when the worker runs late`() {
-        // Programado a 7 días, pero Doze lo ejecuta 2 días tarde.
-        val end = today.plusDays(5)
-        val decision = AlertRules.decide(end.toEpochDay(), end, today, true, legacyDaysLeft = 7)
-
-        assertEquals(Decision.Show(5), decision)
+    fun `the last day still warns`() {
+        assertEquals(listOf(1L), due(today, lastCheck = yesterday))
     }
 
     @Test
-    fun `skips when the warranty was deleted`() {
-        assertEquals(Decision.Skip, AlertRules.decide(today.toEpochDay(), null, today, true, 0))
+    fun `with many warranties every due one is found`() {
+        val ends = (1L..50L).map { today.plusYears(it) } + today.plusDays(7)
+        assertEquals(1, ends.count { due(it).isNotEmpty() })
     }
 
     @Test
-    fun `skips when the user turned alerts off`() {
-        val end = today.plusDays(7)
-        assertEquals(Decision.Skip, AlertRules.decide(end.toEpochDay(), end, today, false, 7))
+    fun `does not alert before 9`() {
+        assertFalse(AlertRules.isAlertTime(LocalTime.of(8, 59)))
+        assertTrue(AlertRules.isAlertTime(LocalTime.of(9, 0)))
+        assertTrue(AlertRules.isAlertTime(LocalTime.of(23, 30)))
     }
 
     @Test
-    fun `skips an alert scheduled for an end date that has since changed`() {
-        val oldEnd = today.plusDays(7)
-        val newEnd = today.plusYears(1)
-        assertEquals(Decision.Skip, AlertRules.decide(oldEnd.toEpochDay(), newEnd, today, true, 7))
-    }
-
-    @Test
-    fun `skips when the warranty already expired by the time the worker runs`() {
-        val end = today.minusDays(1)
-        assertEquals(Decision.Skip, AlertRules.decide(end.toEpochDay(), end, today, true, 1))
-    }
-
-    @Test
-    fun `old jobs without an end date use the days they were scheduled with`() {
-        val end = today.plusDays(14)
-        assertEquals(Decision.Show(14), AlertRules.decide(null, end, today, true, legacyDaysLeft = 14))
+    fun `next check is today at 9 or tomorrow at 9`() {
+        fun at(day: LocalDate, hour: Int) = ZonedDateTime.of(day.atTime(hour, 0), zone)
+        assertEquals(at(today, 9), AlertRules.nextCheck(at(today, 3)))
+        assertEquals(at(today.plusDays(1), 9), AlertRules.nextCheck(at(today, 9)))
+        assertEquals(at(today.plusDays(1), 9), AlertRules.nextCheck(at(today, 18)))
     }
 }

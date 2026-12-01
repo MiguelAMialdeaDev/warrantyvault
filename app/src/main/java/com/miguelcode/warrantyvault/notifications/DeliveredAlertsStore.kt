@@ -1,6 +1,7 @@
 package com.miguelcode.warrantyvault.notifications
 
 import android.content.Context
+import java.time.LocalDate
 
 /**
  * Recuerda qué avisos ya se mostraron para no repetirlos.
@@ -38,10 +39,25 @@ class DeliveredAlertsStore(context: Context) {
         editor.apply()
     }
 
+    /** Último día en que se revisaron todas las garantías con los avisos permitidos. */
+    fun lastCheck(): LocalDate? =
+        prefs.getLong(KEY_LAST_CHECK, NO_DATE).takeIf { it != NO_DATE }?.let(LocalDate::ofEpochDay)
+
+    fun setLastCheck(day: LocalDate) {
+        prefs.edit().putLong(KEY_LAST_CHECK, day.toEpochDay()).apply()
+    }
+
+    /** Fija el punto de partida la primera vez, para no perder avisos si tarda en revisarse. */
+    fun startCheckingIfNeeded(today: LocalDate) {
+        if (lastCheck() == null) setLastCheck(today)
+    }
+
     private fun keyFor(warrantyId: Long, daysBefore: Long) = "$warrantyId$SEPARATOR$daysBefore"
 
     private companion object {
         const val FILE_NAME = "delivered_alerts"
         const val SEPARATOR = "_"
+        const val KEY_LAST_CHECK = "last_check_epoch_day"
+        const val NO_DATE = Long.MIN_VALUE
     }
 }
