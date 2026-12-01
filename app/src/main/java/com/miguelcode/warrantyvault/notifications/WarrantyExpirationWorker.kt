@@ -98,6 +98,9 @@ class WarrantyExpirationWorker(
         // usuario quiere ver en ese momento. Va por el alias no exportado para que
         // MainActivity pueda fiarse del id.
         val intent = NotificationEntry.openWarrantyIntent(context, warrantyId).apply {
+            // Como el intent del lanzador: si no, pulsar luego el icono apilaba otra MainActivity.
+            action = Intent.ACTION_MAIN
+            addCategory(Intent.CATEGORY_LAUNCHER)
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
         }
 
