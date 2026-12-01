@@ -30,6 +30,7 @@ import androidx.navigation.compose.rememberNavController
 import com.miguelcode.warrantyvault.domain.billing.BillingManagerContract
 import com.miguelcode.warrantyvault.domain.repository.PreferencesRepository
 import com.miguelcode.warrantyvault.domain.repository.WarrantyRepository
+import kotlinx.coroutines.flow.catch
 import com.miguelcode.warrantyvault.review.ReviewPrompter
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -139,17 +140,31 @@ class MainActivity : ComponentActivity() {
                                 requestNotificationPermissionIfNeeded()
                             }
                         }
-                    }
-                    // Valoración tras guardar una garantía (y tener al menos dos): es cuando la
-                    // app acaba de ser útil. El primer valor solo fija la referencia.
-                    LaunchedEffect(Unit) {
-                        var previous: Int? = null
-                        warrantyRepository.getAllWarranties()
-                            .map { it.size }
-                            .distinctUntilChanged()
-                            .collect { count ->
-                                if (ReviewPrompter.isSuccessMoment(previous, count)) {
-                                    reviewPrompter.maybeAsk(this@MainActivity)
+                        // Valoración tras guardar una garantía (y tener al menos dos): es cuando la
+                        // app acaba de ser útil. El primer valor solo fija la referencia.
+                        LaunchedEffect(Unit) {
+                            var previous: Int? = null
+                            warrantyRepository.getAllWarranties()
+                                // Un fallo leyendo Room ya lo enseña Home: aquí cerraba la app.
+                                .catch { }
+                                .map { it.size }
+                                .distinctUntilChanged()
+                                .collect { count ->
+                                    if (ReviewPrompter.isSuccessMoment(previous, count)) {
+                                        reviewPrompter.maybeAsk(this@MainActivity)
+                                    }
+                                    previous = count
+                                }
+                        }
+                        val navController = rememberNavController()
+                        AppNavGraph(navController = navController, onboardingDone = onboardingDone!!)
+                        val warrantyToOpen by pendingWarrantyId
+                        LaunchedEffect(warrantyToOpen, onboardingDone) {
+                            val id = warrantyToOpen ?: return@LaunchedEffect
+                            // Sin onboarding hecho no hay garantías que abrir: se descarta.
+                            if (onboardingDone == true) {
+                                navController.navigate(Screen.Detail.createRoute(id)) {
+                                    launchSingleTop = true
                                 }
                                 previous = count
                             }
