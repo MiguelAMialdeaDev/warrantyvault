@@ -7,7 +7,7 @@ interface PreferencesRepository {
     val isOnboardingDoneFlow: Flow<Boolean>
     val themeModeFlow: Flow<String> // "system", "light", "dark"
     val notificationsEnabledFlow: Flow<Boolean>
-    /** Enviar informes de fallos (Crashlytics). Activado salvo que el usuario lo apague. */
+    /** Enviar informes de fallos (Crashlytics). Apagado hasta que el usuario lo acepta. */
     val crashReportsEnabledFlow: Flow<Boolean>
     /** El usuario ha cerrado el aviso de que Android puede pausar la app por falta de uso. */
     val keepAlertsDismissedFlow: Flow<Boolean>
@@ -22,5 +22,5 @@ interface PreferencesRepository {
      */
     suspend fun syncNotificationsWithPermission(granted: Boolean): Boolean
     suspend fun setCrashReportsEnabled(enabled: Boolean)
-}
     suspend fun setKeepAlertsDismissed()
+}

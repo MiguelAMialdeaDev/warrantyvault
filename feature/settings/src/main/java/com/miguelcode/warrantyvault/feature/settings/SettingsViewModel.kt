@@ -39,7 +39,7 @@ class SettingsViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
     val crashReportsEnabled: StateFlow<Boolean> = preferencesRepository.crashReportsEnabledFlow
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
     fun setCrashReportsEnabled(enabled: Boolean) {
         viewModelScope.launch { preferencesRepository.setCrashReportsEnabled(enabled) }

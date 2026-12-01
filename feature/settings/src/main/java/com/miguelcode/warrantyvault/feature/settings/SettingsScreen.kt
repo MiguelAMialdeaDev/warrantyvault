@@ -432,7 +432,7 @@ fun SettingsScreen(
                             onClick = viewModel::restorePurchases
                         )
                     }
-                    // Informes de fallos: anónimos, sin datos de las garantías. Se pueden apagar.
+                    // Informes de fallos, sin datos de las garantías. Apagados hasta que se aceptan.
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()

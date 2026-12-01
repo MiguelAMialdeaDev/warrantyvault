@@ -11,10 +11,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -24,6 +27,7 @@ import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Stars
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -40,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
@@ -65,6 +70,7 @@ fun OnboardingScreen(
     var savedPage by rememberSaveable { mutableStateOf(0) }
     val pagerState = rememberPagerState(initialPage = savedPage, pageCount = { pages.size })
     val scope = rememberCoroutineScope()
+    var shareCrashReports by rememberSaveable { mutableStateOf(false) }
 
     // Tras rotación, fuerza al pager a la página guardada (defensa por si rememberPagerState
     // no la restaura por sí mismo).
@@ -91,7 +97,7 @@ fun OnboardingScreen(
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
             if (pagerState.currentPage < pages.size - 1) {
-                TextButton(onClick = { viewModel.completeOnboarding(onFinish) }, modifier = Modifier.align(Alignment.CenterEnd)) {
+                TextButton(onClick = { viewModel.completeOnboarding(shareCrashReports = false, onFinish) }, modifier = Modifier.align(Alignment.CenterEnd)) {
                     Text(stringResource(R.string.onboarding_skip))
                 }
             }
@@ -122,6 +128,31 @@ fun OnboardingScreen(
             }
         }
 
+        // Los informes de fallos llevan un identificador de instalación: se preguntan antes de
+        // enviar nada y la casilla empieza sin marcar. Se puede cambiar en Ajustes.
+        if (pagerState.currentPage == pages.size - 1) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .toggleable(
+                        value = shareCrashReports,
+                        onValueChange = { shareCrashReports = it },
+                        role = Role.Checkbox
+                    )
+                    .heightIn(min = 56.dp)
+                    .padding(bottom = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Checkbox(checked = shareCrashReports, onCheckedChange = null)
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    stringResource(R.string.onboarding_crash_reports),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             repeat(pages.size) { index ->
                 Box(
@@ -143,7 +174,7 @@ fun OnboardingScreen(
                 if (pagerState.currentPage < pages.size - 1) {
                     scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) }
                 } else {
-                    viewModel.completeOnboarding(onFinish)
+                    viewModel.completeOnboarding(shareCrashReports, onFinish)
                 }
             },
             modifier = Modifier.fillMaxWidth().height(56.dp),

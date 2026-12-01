@@ -20,10 +20,11 @@ class OnboardingViewModel(
      * la primera navegación saca Onboarding del back stack y la segunda apila un segundo
      * Home encima, porque su `popUpTo` ya no encuentra la ruta que debía limpiar.
      */
-    fun completeOnboarding(onDone: () -> Unit) {
+    fun completeOnboarding(shareCrashReports: Boolean, onDone: () -> Unit) {
         if (completing) return
         completing = true
         viewModelScope.launch {
+            preferencesRepository.setCrashReportsEnabled(shareCrashReports)
             preferencesRepository.setOnboardingDone()
             analytics.logEvent(AnalyticsEvents.ONBOARDING_COMPLETED)
             onDone()

@@ -130,8 +130,6 @@ class PreferencesRepositoryImpl(
             context.dataStore.edit { it.remove(KEY_IS_PREMIUM) }
         } catch (_: IOException) {
         }
-        // Restos de la 1.0.1, que lo guardaba en el DataStore que sí va en la copia.
-        context.dataStore.edit { it.remove(KEY_IS_PREMIUM) }
     }
 
     override suspend fun setOnboardingDone() {
@@ -167,10 +165,17 @@ class PreferencesRepositoryImpl(
     }
 
     override val crashReportsEnabledFlow: Flow<Boolean>
-        get() = safeData.map { it[KEY_CRASH_REPORTS] ?: true }
+        get() = safeData.map { it[KEY_CRASH_REPORTS] ?: false }
 
     override suspend fun setCrashReportsEnabled(enabled: Boolean) {
         context.dataStore.edit { it[KEY_CRASH_REPORTS] = enabled }
+    }
+
+    override val keepAlertsDismissedFlow: Flow<Boolean>
+        get() = safeData.map { it[KEY_KEEP_ALERTS_DISMISSED] ?: false }
+
+    override suspend fun setKeepAlertsDismissed() {
+        context.dataStore.edit { it[KEY_KEEP_ALERTS_DISMISSED] = true }
     }
 
     companion object {
@@ -179,15 +184,8 @@ class PreferencesRepositoryImpl(
         private val KEY_ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
         private val KEY_THEME_MODE = stringPreferencesKey("theme_mode")
         private val KEY_NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled")
+        private val KEY_NOTIFICATIONS_OFF_BY_SYSTEM = booleanPreferencesKey("notifications_off_by_system")
+        private val KEY_KEEP_ALERTS_DISMISSED = booleanPreferencesKey("keep_alerts_dismissed")
         private val KEY_CRASH_REPORTS = booleanPreferencesKey("crash_reports_enabled")
     }
 }
-    override val keepAlertsDismissedFlow: Flow<Boolean>
-        get() = safeData.map { it[KEY_KEEP_ALERTS_DISMISSED] ?: false }
-
-    override suspend fun setKeepAlertsDismissed() {
-        context.dataStore.edit { it[KEY_KEEP_ALERTS_DISMISSED] = true }
-    }
-
-        private val KEY_NOTIFICATIONS_OFF_BY_SYSTEM = booleanPreferencesKey("notifications_off_by_system")
-        private val KEY_KEEP_ALERTS_DISMISSED = booleanPreferencesKey("keep_alerts_dismissed")

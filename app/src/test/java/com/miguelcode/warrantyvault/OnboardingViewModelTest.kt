@@ -21,7 +21,9 @@ class OnboardingViewModelTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
-    private val preferencesRepository: PreferencesRepository = mockk()
+    private val preferencesRepository: PreferencesRepository = mockk {
+        coEvery { setCrashReportsEnabled(any()) } returns Unit
+    }
     private val analytics: AnalyticsTracker = mockk(relaxed = true)
 
     private fun createViewModel() = OnboardingViewModel(preferencesRepository, analytics)
@@ -30,7 +32,7 @@ class OnboardingViewModelTest {
     fun `completeOnboarding marks the onboarding as done in preferences`() = runTest {
         coEvery { preferencesRepository.setOnboardingDone() } returns Unit
 
-        createViewModel().completeOnboarding {}
+        createViewModel().completeOnboarding(false) {}
 
         coVerify(exactly = 1) { preferencesRepository.setOnboardingDone() }
     }
@@ -39,7 +41,7 @@ class OnboardingViewModelTest {
     fun `completeOnboarding logs the onboarding completed event`() = runTest {
         coEvery { preferencesRepository.setOnboardingDone() } returns Unit
 
-        createViewModel().completeOnboarding {}
+        createViewModel().completeOnboarding(false) {}
 
         verify(exactly = 1) { analytics.logEvent(AnalyticsEvents.ONBOARDING_COMPLETED, any()) }
     }
@@ -49,7 +51,7 @@ class OnboardingViewModelTest {
         coEvery { preferencesRepository.setOnboardingDone() } returns Unit
         var done = false
 
-        createViewModel().completeOnboarding { done = true }
+        createViewModel().completeOnboarding(false) { done = true }
 
         assertTrue(done)
     }
@@ -61,7 +63,7 @@ class OnboardingViewModelTest {
             savedWhenCallbackRan = true
         }
 
-        createViewModel().completeOnboarding {
+        createViewModel().completeOnboarding(false) {
             assertTrue(
                 "onDone se llamó antes de guardar la preferencia",
                 savedWhenCallbackRan
@@ -80,10 +82,21 @@ class OnboardingViewModelTest {
         var callbacks = 0
 
         val vm = createViewModel()
-        vm.completeOnboarding { callbacks++ }
-        vm.completeOnboarding { callbacks++ }
+        vm.completeOnboarding(false) { callbacks++ }
+        vm.completeOnboarding(false) { callbacks++ }
 
         assertEquals(1, callbacks)
         coVerify(exactly = 1) { preferencesRepository.setOnboardingDone() }
+    }
+
+    @Test
+    fun `crash reports stay off unless the user accepts them`() = runTest {
+        coEvery { preferencesRepository.setOnboardingDone() } returns Unit
+
+        createViewModel().completeOnboarding(shareCrashReports = false) {}
+        coVerify { preferencesRepository.setCrashReportsEnabled(false) }
+
+        createViewModel().completeOnboarding(shareCrashReports = true) {}
+        coVerify { preferencesRepository.setCrashReportsEnabled(true) }
     }
 }
