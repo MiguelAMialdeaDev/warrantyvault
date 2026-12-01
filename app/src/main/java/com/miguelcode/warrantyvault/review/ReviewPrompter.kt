@@ -16,9 +16,11 @@ class ReviewPrompter(context: Context) {
 
     fun maybeAsk(activity: Activity, now: Long = System.currentTimeMillis()) {
         if (!shouldAsk(prefs.getLong(KEY_LAST_ASKED, 0L), now)) return
-        prefs.edit().putLong(KEY_LAST_ASKED, now).apply()
         manager.requestReviewFlow().addOnSuccessListener { info ->
-            if (!activity.isFinishing) manager.launchReviewFlow(activity, info)
+            if (activity.isFinishing) return@addOnSuccessListener
+            // Solo cuenta si Play ha respondido: sin red no se gastan los 90 días.
+            prefs.edit().putLong(KEY_LAST_ASKED, now).apply()
+            manager.launchReviewFlow(activity, info)
         }
     }
 
@@ -31,8 +33,8 @@ class ReviewPrompter(context: Context) {
         fun shouldAsk(lastAskedMs: Long, now: Long): Boolean =
             lastAskedMs == 0L || now - lastAskedMs >= MIN_INTERVAL_MS
 
-        /** El momento: el recuento sube y llega a 2 o más (acaba de guardar una). */
+        /** El momento: sube en una y llega a 2 o más. Una importación sube varias de golpe. */
         fun isSuccessMoment(previousCount: Int?, count: Int): Boolean =
-            previousCount != null && count > previousCount && count >= 2
+            previousCount != null && count == previousCount + 1 && count >= 2
     }
 }
