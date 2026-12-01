@@ -155,3 +155,12 @@ class PreferencesRepositoryImpl(
         private val KEY_CRASH_REPORTS = booleanPreferencesKey("crash_reports_enabled")
     }
 }
+    override val keepAlertsDismissedFlow: Flow<Boolean>
+        get() = safeData.map { it[KEY_KEEP_ALERTS_DISMISSED] ?: false }
+
+    override suspend fun setKeepAlertsDismissed() {
+        context.dataStore.edit { it[KEY_KEEP_ALERTS_DISMISSED] = true }
+    }
+
+        private val KEY_NOTIFICATIONS_OFF_BY_SYSTEM = booleanPreferencesKey("notifications_off_by_system")
+        private val KEY_KEEP_ALERTS_DISMISSED = booleanPreferencesKey("keep_alerts_dismissed")

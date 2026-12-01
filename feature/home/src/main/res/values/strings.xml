@@ -13,6 +13,11 @@
     <string name="home_premium_banner_subtitle">Actualiza a Premium para productos ilimitados</string>
     <string name="home_premium_banner_action">Ver Premium</string>
 
+    <string name="home_keep_alerts_title">No te quedes sin avisos</string>
+    <string name="home_keep_alerts_body">Si pasas meses sin abrir la app, Android puede pausarla y no te avisaría. Desactiva la pausa por falta de uso para WarrantyVault.</string>
+    <string name="home_keep_alerts_action">Desactivar pausa</string>
+    <string name="home_keep_alerts_dismiss">Ahora no</string>
+
     <string name="home_empty_title">Sin garantías aún</string>
     <string name="home_empty_subtitle">Añade tu primer producto para empezar a proteger tus compras</string>
     <string name="home_empty_action">Añadir garantía</string>

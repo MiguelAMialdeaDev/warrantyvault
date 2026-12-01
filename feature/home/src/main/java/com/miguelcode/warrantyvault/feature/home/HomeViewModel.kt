@@ -32,26 +32,33 @@ class HomeViewModel(
         loadJob = viewModelScope.launch {
             combine(
                 getWarrantiesUseCase(),
-                preferencesRepository.isPremiumFlow
-            ) { warranties, isPremium ->
-                warranties to isPremium
+                preferencesRepository.isPremiumFlow,
+                preferencesRepository.notificationsEnabledFlow,
+                preferencesRepository.keepAlertsDismissedFlow
+            ) { warranties, isPremium, alertsOn, dismissed ->
+                Triple(warranties, isPremium, alertsOn && !dismissed)
             }
                 // Un fallo leyendo Room cerraba la app. Tampoco vale enseñar la lista vacía:
                 // el usuario creería que ha perdido sus garantías.
                 .catch { _state.update { it.copy(isLoading = false, loadError = true) } }
-                .collect { (warranties, isPremium) ->
+                .collect { (warranties, isPremium, canAskKeepAlerts) ->
                 _state.update {
                     it.copy(
                         isLoading = false,
                         loadError = false,
                         warranties = warranties,
                         isPremium = isPremium,
+                        canAskKeepAlerts = canAskKeepAlerts,
                         // Las archivadas no ocupan hueco del plan gratuito.
                         usedSlots = warranties.count { !it.isArchived }
                     )
                 }
             }
         }
+    }
+
+    fun onKeepAlertsDismissed() {
+        viewModelScope.launch { preferencesRepository.setKeepAlertsDismissed() }
     }
 
     fun retry() {

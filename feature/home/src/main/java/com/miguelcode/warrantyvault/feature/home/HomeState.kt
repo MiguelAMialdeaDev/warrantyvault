@@ -9,6 +9,8 @@ data class HomeState(
     val selectedFilter: WarrantyFilter = WarrantyFilter.ALL,
     val searchQuery: String = "",
     val isPremium: Boolean = false,
+    /** Avisos encendidos y banner de la pausa por falta de uso sin cerrar. */
+    val canAskKeepAlerts: Boolean = false,
     val usedSlots: Int = 0,
     /** No se pudo leer la base de datos. No es lo mismo que no tener garantías. */
     val loadError: Boolean = false

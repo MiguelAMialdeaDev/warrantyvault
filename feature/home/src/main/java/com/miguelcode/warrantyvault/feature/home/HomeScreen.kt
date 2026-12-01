@@ -57,6 +57,8 @@ import com.miguelcode.warrantyvault.feature.home.components.StatsRow
 import com.miguelcode.warrantyvault.feature.home.components.WarrantyCard
 import com.miguelcode.warrantyvault.ui.theme.WarrantyVaultTheme
 import kotlinx.coroutines.delay
+import com.miguelcode.warrantyvault.feature.home.components.KeepAlertsBanner
+import com.miguelcode.warrantyvault.ui.common.rememberUnusedAppRestrictions
 import org.koin.androidx.compose.koinViewModel
 import java.time.LocalDate
 
@@ -74,6 +76,7 @@ fun HomeScreen(
     viewModel: HomeViewModel = koinViewModel()
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val restrictions = rememberUnusedAppRestrictions()
 
     HomeScreenContent(
         state = state,
@@ -83,7 +86,10 @@ fun HomeScreen(
         onPremiumClick = onNavigateToPremium,
         onFilterSelected = viewModel::onFilterSelected,
         onSearchQueryChanged = viewModel::onSearchQueryChanged,
-        onRetry = viewModel::retry
+        onRetry = viewModel::retry,
+        showKeepAlerts = restrictions.active && state.canAskKeepAlerts,
+        onKeepAlertsFix = restrictions.openSettings,
+        onKeepAlertsDismiss = viewModel::onKeepAlertsDismissed
     )
 }
 
@@ -97,7 +103,10 @@ private fun HomeScreenContent(
     onPremiumClick: () -> Unit,
     onFilterSelected: (WarrantyFilter) -> Unit,
     onSearchQueryChanged: (String) -> Unit = {},
-    onRetry: () -> Unit = {}
+    onRetry: () -> Unit = {},
+    showKeepAlerts: Boolean = false,
+    onKeepAlertsFix: () -> Unit = {},
+    onKeepAlertsDismiss: () -> Unit = {}
 ) {
     val listState = rememberLazyListState()
     /** Tarjetas que ya hicieron su animación de entrada; no se repite al reciclarlas. */
@@ -250,6 +259,12 @@ private fun HomeScreenContent(
                         showArchived = state.hasArchived,
                         modifier = Modifier.padding(top = 4.dp)
                     )
+                }
+
+                if (showKeepAlerts) {
+                    item(key = "keep_alerts") {
+                        KeepAlertsBanner(onFix = onKeepAlertsFix, onDismiss = onKeepAlertsDismiss)
+                    }
                 }
 
                 // Premium Banner

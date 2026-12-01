@@ -30,7 +30,10 @@ class HomeViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private val getWarrantiesUseCase: GetWarrantiesUseCase = mockk()
-    private val preferencesRepository: PreferencesRepository = mockk()
+    private val preferencesRepository: PreferencesRepository = mockk {
+        every { notificationsEnabledFlow } returns flowOf(true)
+        every { keepAlertsDismissedFlow } returns flowOf(false)
+    }
 
     private fun createViewModel(): HomeViewModel {
         return HomeViewModel(getWarrantiesUseCase, preferencesRepository)

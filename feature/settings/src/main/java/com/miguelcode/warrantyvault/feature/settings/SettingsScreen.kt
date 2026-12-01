@@ -71,6 +71,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import com.miguelcode.warrantyvault.ui.R as UiR
 import com.miguelcode.warrantyvault.ui.common.AppLinks
+import com.miguelcode.warrantyvault.ui.common.rememberUnusedAppRestrictions
 import org.koin.androidx.compose.koinViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -340,6 +341,20 @@ fun SettingsScreen(
                     Switch(
                         checked = notificationsEnabled,
                         onCheckedChange = null
+                    )
+                }
+            }
+            val restrictions = rememberUnusedAppRestrictions()
+            if (notificationsEnabled && restrictions.active) {
+                Spacer(Modifier.height(8.dp))
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                ) {
+                    SettingsLinkRow(
+                        icon = Icons.Outlined.Notifications,
+                        label = stringResource(R.string.settings_unused_pause),
+                        onClick = restrictions.openSettings
                     )
                 }
             }

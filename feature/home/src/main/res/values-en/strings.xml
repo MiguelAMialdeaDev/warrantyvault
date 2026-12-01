@@ -13,6 +13,11 @@
     <string name="home_premium_banner_subtitle">Upgrade to Premium for unlimited products</string>
     <string name="home_premium_banner_action">See Premium</string>
 
+    <string name="home_keep_alerts_title">Don\'t miss your reminders</string>
+    <string name="home_keep_alerts_body">If you don\'t open the app for months, Android may pause it and you would not be reminded. Turn off the pause for unused apps for WarrantyVault.</string>
+    <string name="home_keep_alerts_action">Turn off pause</string>
+    <string name="home_keep_alerts_dismiss">Not now</string>
+
     <string name="home_empty_title">No warranties yet</string>
     <string name="home_empty_subtitle">Add your first product to start protecting your purchases</string>
     <string name="home_empty_action">Add warranty</string>

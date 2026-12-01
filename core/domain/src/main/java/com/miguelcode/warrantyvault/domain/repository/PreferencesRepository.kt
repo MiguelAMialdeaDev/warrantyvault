@@ -9,6 +9,8 @@ interface PreferencesRepository {
     val notificationsEnabledFlow: Flow<Boolean>
     /** Enviar informes de fallos (Crashlytics). Activado salvo que el usuario lo apague. */
     val crashReportsEnabledFlow: Flow<Boolean>
+    /** El usuario ha cerrado el aviso de que Android puede pausar la app por falta de uso. */
+    val keepAlertsDismissedFlow: Flow<Boolean>
     suspend fun isPremium(): Boolean
     suspend fun setIsPremium(value: Boolean)
     suspend fun setOnboardingDone()
@@ -16,3 +18,4 @@ interface PreferencesRepository {
     suspend fun setNotificationsEnabled(enabled: Boolean)
     suspend fun setCrashReportsEnabled(enabled: Boolean)
 }
+    suspend fun setKeepAlertsDismissed()
