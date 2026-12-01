@@ -1,6 +1,7 @@
 package com.miguelcode.warrantyvault.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -34,10 +35,10 @@ fun AppNavGraph(
         }
         composable(Screen.Home.route) {
             HomeScreen(
-                onNavigateToDetail = { navController.navigate(Screen.Detail.createRoute(it)) },
-                onNavigateToAdd = { navController.navigate(Screen.Add.route) },
-                onNavigateToSettings = { navController.navigate(Screen.Settings.route) },
-                onNavigateToPremium = { navController.navigate(Screen.Premium.route) }
+                onNavigateToDetail = { navController.navigateOnce(Screen.Detail.createRoute(it)) },
+                onNavigateToAdd = { navController.navigateOnce(Screen.Add.route) },
+                onNavigateToSettings = { navController.navigateOnce(Screen.Settings.route) },
+                onNavigateToPremium = { navController.navigateOnce(Screen.Premium.route) }
             )
         }
         composable(
@@ -47,14 +48,14 @@ fun AppNavGraph(
             val warrantyId = entry.arguments?.getLong(Screen.Detail.ARG) ?: return@composable
             DetailScreen(
                 warrantyId = warrantyId,
-                onNavigateBack = { navController.popBackStack() },
-                onNavigateToEdit = { navController.navigate(Screen.Edit.createRoute(it)) }
+                onNavigateBack = { navController.popFrom(entry) },
+                onNavigateToEdit = { navController.navigateOnce(Screen.Edit.createRoute(it)) }
             )
         }
-        composable(Screen.Add.route) {
+        composable(Screen.Add.route) { entry ->
             AddEditScreen(
-                onNavigateBack = { navController.popBackStack() },
-                onNavigateToPremium = { navController.navigate(Screen.Premium.route) }
+                onNavigateBack = { navController.popFrom(entry) },
+                onNavigateToPremium = { navController.navigateOnce(Screen.Premium.route) }
             )
         }
         composable(
@@ -64,18 +65,31 @@ fun AppNavGraph(
             val warrantyId = entry.arguments?.getLong(Screen.Edit.ARG) ?: return@composable
             AddEditScreen(
                 warrantyId = warrantyId,
-                onNavigateBack = { navController.popBackStack() },
-                onNavigateToPremium = { navController.navigate(Screen.Premium.route) }
+                onNavigateBack = { navController.popFrom(entry) },
+                onNavigateToPremium = { navController.navigateOnce(Screen.Premium.route) }
             )
         }
-        composable(Screen.Settings.route) {
+        composable(Screen.Settings.route) { entry ->
             SettingsScreen(
-                onNavigateBack = { navController.popBackStack() },
-                onNavigateToPremium = { navController.navigate(Screen.Premium.route) }
+                onNavigateBack = { navController.popFrom(entry) },
+                onNavigateToPremium = { navController.navigateOnce(Screen.Premium.route) }
             )
         }
-        composable(Screen.Premium.route) {
-            PremiumScreen(onNavigateBack = { navController.popBackStack() })
+        composable(Screen.Premium.route) { entry ->
+            PremiumScreen(onNavigateBack = { navController.popFrom(entry) })
         }
     }
 }
+
+/**
+ * Vuelve atrás solo si la pantalla que lo pide sigue siendo la actual. Durante el fundido la
+ * pantalla saliente aún recibe toques: un segundo toque en la flecha sacaba también Home y
+ * dejaba la app en blanco.
+ */
+private fun NavHostController.popFrom(entry: NavBackStackEntry) {
+    if (currentBackStackEntry?.id == entry.id && previousBackStackEntry != null) popBackStack()
+}
+
+/** Dos toques rápidos no apilan dos veces la misma pantalla. */
+private fun NavHostController.navigateOnce(route: String) =
+    navigate(route) { launchSingleTop = true }
