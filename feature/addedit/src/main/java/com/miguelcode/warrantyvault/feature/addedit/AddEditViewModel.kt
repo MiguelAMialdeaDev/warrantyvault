@@ -18,6 +18,7 @@ import com.miguelcode.warrantyvault.domain.usecase.PremiumLimitReachedException
 import com.miguelcode.warrantyvault.domain.usecase.UpdateWarrantyUseCase
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -226,7 +227,9 @@ class AddEditViewModel(
                 it.copy(
                     isPhotoLoading = false,
                     receiptPhotoPath = path ?: it.receiptPhotoPath,
-                    hasChanges = it.hasChanges || path != null
+                    hasChanges = it.hasChanges || path != null,
+                    // Sin aviso, el usuario guardaba creyendo que había puesto el ticket.
+                    formError = if (path == null) AddEditError.PhotoFailed else it.formError
                 )
             }
             if (path != null) readReceipt(path)
@@ -239,12 +242,29 @@ class AddEditViewModel(
      */
     private fun readReceipt(path: String) {
         val reader = receiptReader ?: return
+        // La lectura de una foto ya cambiada no debe pisar a la de la nueva.
+        readJob?.cancel()
         updateState { it.copy(isReadingReceipt = true, receiptGuess = null) }
-        viewModelScope.launch {
+        readJob = viewModelScope.launch {
             val lines = reader.readLines(path)
             val guess = lines?.let { ReceiptParser.parse(it, today()) }?.takeUnless { it.isEmpty }
-            updateState { it.copy(isReadingReceipt = false, receiptGuess = guess) }
+            updateState {
+                it.copy(
+                    isReadingReceipt = false,
+                    receiptGuess = guess,
+                    // Solo a quien paga por rellenar: al resto no le falta nada.
+                    formError = if (guess == null && it.canAutofill) AddEditError.ReceiptUnreadable else it.formError
+                )
+            }
         }
+    }
+
+    private var readJob: Job? = null
+
+    /** Quita la foto. El fichero lo limpia el guardado o el barrido de fotos sin dueño. */
+    fun onPhotoRemoved() {
+        readJob?.cancel()
+        edit { it.copy(receiptPhotoPath = null, receiptGuess = null, isReadingReceipt = false) }
     }
 
     /** Rellena con lo encontrado en el ticket. Solo Premium: la pantalla lleva a planes si no. */

@@ -14,7 +14,9 @@ enum class AddEditError {
     MaxYears,
     InvalidNumber,
     MustBePositive,
-    PremiumLimit
+    PremiumLimit,
+    PhotoFailed,
+    ReceiptUnreadable
 }
 
 data class AddEditState(

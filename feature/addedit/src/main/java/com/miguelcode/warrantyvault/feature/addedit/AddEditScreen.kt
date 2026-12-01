@@ -73,10 +73,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.miguelcode.warrantyvault.feature.addedit.components.CategoryChips
 import com.miguelcode.warrantyvault.feature.addedit.components.DatePickerField
@@ -97,6 +97,8 @@ private fun AddEditError.localized(): String = stringResource(
         AddEditError.InvalidNumber -> R.string.addedit_error_invalid_number
         AddEditError.MustBePositive -> R.string.addedit_error_must_positive
         AddEditError.PremiumLimit -> R.string.addedit_error_premium_limit
+        AddEditError.PhotoFailed -> R.string.addedit_error_photo
+        AddEditError.ReceiptUnreadable -> R.string.addedit_error_receipt
     }
 )
 
@@ -163,9 +165,9 @@ fun AddEditScreen(
         viewModel.onPhotoPicked(page) { source -> PhotoStorage.copyToInternal(appContext, source) }
     }
     val activity = remember(context) { context.findActivity() }
+    var startingScan by remember { mutableStateOf(false) }
     var showPhotoSourceDialog by rememberSaveable { mutableStateOf(false) }
     val cameraUnavailableMessage = stringResource(R.string.addedit_photo_camera_unavailable)
-    var startingScan by remember { mutableStateOf(false) }
     val launchCamera: () -> Unit = {
         val capture = PhotoStorage.newCaptureFile(appContext)
         pendingCapturePath = capture.absolutePath
@@ -205,11 +207,12 @@ fun AddEditScreen(
                             throw e
                         } catch (_: Exception) {
                             launchCamera()
-                        }
-                }
                             snackbarHostState.showSnackbar(scanUnavailableMessage)
                         } finally {
                             startingScan = false
+                        }
+                    }
+                }
             },
             onCamera = {
                 showPhotoSourceDialog = false
@@ -321,6 +324,9 @@ fun AddEditScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+                // Sin esto el teclado tapa la duración, las notas y Guardar.
+                .consumeWindowInsets(padding)
+                .imePadding()
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
@@ -332,12 +338,15 @@ fun AddEditScreen(
                 isLoading = state.isPhotoLoading || startingScan,
                 onClick = { showPhotoSourceDialog = true }
             )
+            if (state.receiptPhotoPath != null && !state.isPhotoLoading) {
+                TextButton(
+                    onClick = viewModel::onPhotoRemoved,
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                ) { Text(stringResource(R.string.addedit_photo_remove)) }
+            }
 
             if (state.isReadingReceipt) {
                 Text(
-                // Sin esto el teclado tapa la duración, las notas y Guardar.
-                .consumeWindowInsets(padding)
-                .imePadding()
                     text = stringResource(R.string.addedit_receipt_reading),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -374,6 +383,10 @@ fun AddEditScreen(
                         )
                     }
                 },
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Sentences,
+                    imeAction = ImeAction.Next
+                ),
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
             )
@@ -390,14 +403,14 @@ fun AddEditScreen(
                 onValueChange = viewModel::onStoreChanged,
                 label = { Text(stringResource(R.string.addedit_field_store)) },
                 leadingIcon = { Icon(Icons.Outlined.Store, contentDescription = null) },
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Words,
+                    imeAction = ImeAction.Next
+                ),
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
             )
 
-                keyboardOptions = KeyboardOptions(
-                    capitalization = KeyboardCapitalization.Sentences,
-                    imeAction = ImeAction.Next
-                ),
             // Price
             OutlinedTextField(
                 value = state.price,
@@ -414,10 +427,6 @@ fun AddEditScreen(
                 date = state.purchaseDate,
                 onDateSelected = viewModel::onPurchaseDateChanged,
                 label = stringResource(R.string.addedit_field_purchase_date),
-                keyboardOptions = KeyboardOptions(
-                    capitalization = KeyboardCapitalization.Words,
-                    imeAction = ImeAction.Next
-                ),
                 error = state.purchaseDateError?.localized(),
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
             )
