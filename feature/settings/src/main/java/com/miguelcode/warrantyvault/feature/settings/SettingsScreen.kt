@@ -380,7 +380,7 @@ fun SettingsScreen(
                         icon = Icons.Outlined.Restore,
                         label = stringResource(R.string.settings_backup_import),
                         enabled = !backupBusy,
-                        onClick = { importZipLauncher.launch(arrayOf("application/zip", "application/octet-stream")) }
+                        onClick = { importZipLauncher.launch(BACKUP_MIME_TYPES) }
                     )
                     SettingsLinkRow(
                         icon = Icons.Outlined.PictureAsPdf,
@@ -518,6 +518,11 @@ private fun SettingsLinkRow(
         )
     }
 }
+
+/** Windows sube los ZIP como x-zip-compressed y salían en gris en el selector. */
+private val BACKUP_MIME_TYPES = arrayOf(
+    "application/zip", "application/x-zip-compressed", "application/x-zip", "application/octet-stream"
+)
 
 /** Nombre propuesto en el selector: warrantyvault-2026-11-27.zip */
 private fun backupFileName(extension: String) = "warrantyvault-${java.time.LocalDate.now()}.$extension"
