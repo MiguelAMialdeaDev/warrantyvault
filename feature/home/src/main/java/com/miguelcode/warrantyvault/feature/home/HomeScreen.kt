@@ -59,6 +59,7 @@ import com.miguelcode.warrantyvault.ui.theme.WarrantyVaultTheme
 import kotlinx.coroutines.delay
 import com.miguelcode.warrantyvault.feature.home.components.KeepAlertsBanner
 import com.miguelcode.warrantyvault.ui.common.rememberUnusedAppRestrictions
+import androidx.activity.compose.BackHandler
 import org.koin.androidx.compose.koinViewModel
 import java.time.LocalDate
 
@@ -116,6 +117,11 @@ private fun HomeScreenContent(
     // búsqueda entera a media escritura.
     var searchActive by rememberSaveable { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
+    // Con la búsqueda abierta, atrás la cierra en vez de salir de la app.
+    BackHandler(enabled = searchActive) {
+        onSearchQueryChanged("")
+        searchActive = false
+    }
 
     // La query se limpia en la acción explícita de cerrar la búsqueda, no aquí: reaccionar
     // al valor inicial tras una recreación es justo lo que la borraba sin querer.
