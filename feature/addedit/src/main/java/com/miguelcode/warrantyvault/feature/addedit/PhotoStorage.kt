@@ -16,11 +16,11 @@ import java.util.UUID
 object PhotoStorage {
 
     /**
-     * Tope por foto. Una foto de móvil sin recomprimir ronda los 2 a 8 MB; por encima de
-     * esto no es un ticket, y sin tope una imagen enorme (o un proveedor que no deja de
+     * Tope del original. Lo que se guarda se reduce después, pero una foto de 200 MP puede
+     * pasar de 40 MB; sin tope una imagen enorme (o un proveedor que no deja de
      * mandar bytes) llenaba el almacenamiento.
      */
-    const val MAX_PHOTO_BYTES: Long = 20L * 1024 * 1024
+    const val MAX_PHOTO_BYTES: Long = 60L * 1024 * 1024
 
     /**
      * Copia una imagen desde un URI del photo picker al almacenamiento interno de la app.
@@ -80,17 +80,19 @@ object PhotoStorage {
         }
     }
 
-    /** Decodifica reducida a [MAX_SIDE_PX] como mucho y girada según su EXIF. */
+    /** Decodifica reducida a [targetSize] y girada según su EXIF. */
     private fun decodeUpright(file: File): Bitmap? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(file.path, bounds)
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
 
         val options = BitmapFactory.Options().apply {
-            inSampleSize = sampleSizeFor(bounds.outWidth, bounds.outHeight, MAX_SIDE_PX)
+            inSampleSize = sampleSizeFor(
+                bounds.outWidth, bounds.outHeight, targetLongSide(bounds.outWidth, bounds.outHeight)
+            )
         }
         val sampled = BitmapFactory.decodeFile(file.path, options) ?: return null
-        val scaled = scaleDown(sampled, MAX_SIDE_PX)
+        val scaled = scaleDown(sampled, targetLongSide(sampled.width, sampled.height))
 
         val orientation = runCatching {
             ExifInterface(file.path).getAttributeInt(
@@ -137,8 +139,21 @@ object PhotoStorage {
         return sample
     }
 
-    /** Lado largo máximo guardado: de sobra para leer un ticket con zoom. */
+    /**
+     * Lado largo con el que se guarda. Una foto normal se queda en [MAX_SIDE_PX], pero en un
+     * ticket largo y estrecho eso dejaba el ancho en unos 400 px y no se podía leer: ahí se
+     * conserva al menos [MIN_SHORT_SIDE_PX] de ancho, con un tope de memoria.
+     */
+    fun targetLongSide(width: Int, height: Int): Int {
+        val long = maxOf(width, height)
+        val short = minOf(width, height).coerceAtLeast(1)
+        val forReadableWidth = (MIN_SHORT_SIDE_PX.toLong() * long / short).coerceAtMost(MAX_LONG_SIDE_PX.toLong()).toInt()
+        return maxOf(MAX_SIDE_PX, forReadableWidth).coerceAtMost(maxOf(long, 1))
+    }
+
     const val MAX_SIDE_PX = 2048
+    const val MIN_SHORT_SIDE_PX = 1080
+    const val MAX_LONG_SIDE_PX = 6144
     private const val JPEG_QUALITY = 85
 
     /**

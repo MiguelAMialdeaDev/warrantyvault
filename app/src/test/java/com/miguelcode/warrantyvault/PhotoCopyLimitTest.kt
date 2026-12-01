@@ -39,4 +39,15 @@ class PhotoCopyLimitTest {
     fun `a small photo is not subsampled`() {
         assertEquals(1, PhotoStorage.sampleSizeFor(1200, 1600, 2048))
     }
+
+    @Test
+    fun `long receipts keep a readable width`() {
+        // Foto normal: lado largo de siempre.
+        assertEquals(2048, PhotoStorage.targetLongSide(4000, 3000))
+        // Ticket 5:1: 1080 px de ancho en lugar de 410.
+        assertEquals(5400, PhotoStorage.targetLongSide(1600, 8000))
+        // Nunca se amplía y hay tope de memoria.
+        assertEquals(1600, PhotoStorage.targetLongSide(1200, 1600))
+        assertEquals(6144, PhotoStorage.targetLongSide(1000, 20000))
+    }
 }
