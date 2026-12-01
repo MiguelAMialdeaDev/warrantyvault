@@ -136,7 +136,27 @@ class PreferencesRepositoryImpl(
     }
 
     override suspend fun setNotificationsEnabled(enabled: Boolean) {
-        context.dataStore.edit { it[KEY_NOTIFICATIONS_ENABLED] = enabled }
+        context.dataStore.edit {
+            it[KEY_NOTIFICATIONS_ENABLED] = enabled
+            it.remove(KEY_NOTIFICATIONS_OFF_BY_SYSTEM)
+        }
+    }
+
+    override suspend fun syncNotificationsWithPermission(granted: Boolean): Boolean {
+        var turnedOn = false
+        context.dataStore.edit {
+            if (!granted) {
+                if (it[KEY_NOTIFICATIONS_ENABLED] != false) {
+                    it[KEY_NOTIFICATIONS_ENABLED] = false
+                    it[KEY_NOTIFICATIONS_OFF_BY_SYSTEM] = true
+                }
+            } else if (it[KEY_NOTIFICATIONS_OFF_BY_SYSTEM] == true) {
+                it[KEY_NOTIFICATIONS_ENABLED] = true
+                it.remove(KEY_NOTIFICATIONS_OFF_BY_SYSTEM)
+                turnedOn = true
+            }
+        }
+        return turnedOn
     }
 
     override val crashReportsEnabledFlow: Flow<Boolean>

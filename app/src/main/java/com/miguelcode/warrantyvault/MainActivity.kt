@@ -54,11 +54,12 @@ class MainActivity : ComponentActivity() {
     ) { granted ->
         // Sincroniza la preferencia con la decisión real del usuario.
         lifecycleScope.launch {
-            preferencesRepository.setNotificationsEnabled(granted)
+            if (granted) preferencesRepository.setNotificationsEnabled(true)
+            else preferencesRepository.syncNotificationsWithPermission(false)
             // El sync del arranque ya corrió con la preferencia a false y no programó nada.
             // Sin esto, quien restaura garantías de una copia y concede el permiso se quedaba
             // sin avisos hasta el siguiente arranque en frío.
-            syncExpirationAlerts()
+            runCatching { syncExpirationAlerts() }
         }
     }
 
@@ -86,9 +87,6 @@ class MainActivity : ComponentActivity() {
             setRecentsScreenshotEnabled(false)
         }
         enableEdgeToEdge()
-        // Sincroniza la preferencia con el estado real del permiso del sistema en cada
-        // creación. Si el usuario revoca/concede en Ajustes, la preferencia local se ajusta.
-        syncNotificationPreferenceWithSystem()
         setContent {
             val themeMode by preferencesRepository.themeModeFlow
                 .collectAsState(initial = ThemeModeCache.MODE_SYSTEM)
@@ -123,21 +121,23 @@ class MainActivity : ComponentActivity() {
                 val onboardingDone by preferencesRepository.isOnboardingDoneFlow
                     .collectAsState(initial = null)
 
-                if (onboardingDone == null) {
-                    Surface(
-                        modifier = Modifier.fillMaxSize(),
-                        color = MaterialTheme.colorScheme.background
-                    ) { Box(Modifier.fillMaxSize()) }
-                } else {
-                    // El permiso se pide con el onboarding ya terminado, cuando la app ya ha
-                    // explicado para qué son los avisos. Antes salía encima de la primera
-                    // pantalla, sin contexto, y mucha gente lo denegaba por reflejo. Una vez
-                    // por creación de la actividad: rememberSaveable evita repetirlo al rotar.
-                    var permissionAsked by rememberSaveable { mutableStateOf(false) }
-                    LaunchedEffect(onboardingDone) {
-                        if (onboardingDone == true && !permissionAsked) {
-                            permissionAsked = true
-                            requestNotificationPermissionIfNeeded()
+                // La Surface da el fondo y el color de texto del tema a todo lo que no monta su
+                // propio Scaffold: sin ella, los títulos del onboarding salían negros en oscuro.
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.background
+                ) {
+                    if (onboardingDone != null) {
+                        // El permiso se pide con el onboarding ya terminado, cuando la app ya ha
+                        // explicado para qué son los avisos. Antes salía encima de la primera
+                        // pantalla, sin contexto, y mucha gente lo denegaba por reflejo. Una vez
+                        // por creación de la actividad: rememberSaveable evita repetirlo al rotar.
+                        var permissionAsked by rememberSaveable { mutableStateOf(false) }
+                        LaunchedEffect(onboardingDone) {
+                            if (onboardingDone == true && !permissionAsked) {
+                                permissionAsked = true
+                                requestNotificationPermissionIfNeeded()
+                            }
                         }
                     }
                     // Valoración tras guardar una garantía (y tener al menos dos): es cuando la
@@ -194,6 +194,8 @@ class MainActivity : ComponentActivity() {
         billingManager.refreshPurchases()
     }
 
+        // El usuario puede quitar o conceder los avisos en los ajustes del sistema y volver.
+        syncNotificationPreferenceWithSystem()
     /**
      * Con el modo "sistema" no se toca nada: de eso ya se encarga `values-night`. Solo
      * cuando el usuario ha forzado claro u oscuro desde Ajustes hace falta sustituir el
@@ -226,12 +228,12 @@ class MainActivity : ComponentActivity() {
             Manifest.permission.POST_NOTIFICATIONS
         ) == PackageManager.PERMISSION_GRANTED
 
-        // Solo bajamos a false cuando el sistema NO ha concedido. Nunca subimos a true
-        // automáticamente: el usuario tiene que activarlo explícitamente en Settings o
-        // conceder el permiso desde el dialog del sistema. Así evitamos pisar la
-        // preferencia local del usuario que ha apagado el toggle a propósito.
-        if (!granted) {
-            lifecycleScope.launch { preferencesRepository.setNotificationsEnabled(false) }
+        // Solo vuelve a true lo que apagó el sistema: si el usuario apagó el interruptor a
+        // propósito, conceder el permiso no lo enciende.
+        lifecycleScope.launch {
+            if (preferencesRepository.syncNotificationsWithPermission(granted)) {
+                runCatching { syncExpirationAlerts() }
+            }
         }
     }
 

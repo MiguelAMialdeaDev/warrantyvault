@@ -16,6 +16,11 @@ interface PreferencesRepository {
     suspend fun setOnboardingDone()
     suspend fun setThemeMode(mode: String)
     suspend fun setNotificationsEnabled(enabled: Boolean)
+    /**
+     * Ajusta los avisos al permiso del sistema: los apaga si falta y los vuelve a encender al
+     * concederlo, salvo que los apagara el usuario. Devuelve true si se han encendido.
+     */
+    suspend fun syncNotificationsWithPermission(granted: Boolean): Boolean
     suspend fun setCrashReportsEnabled(enabled: Boolean)
 }
     suspend fun setKeepAlertsDismissed()
