@@ -119,9 +119,16 @@ class PreferencesRepositoryImpl(
 
     /** Solo se llama con una respuesta de Play, así que también renueva la caducidad. */
     override suspend fun setIsPremium(value: Boolean) {
-        billingCache.edit {
-            it[KEY_IS_PREMIUM] = value
-            it[KEY_PREMIUM_VERIFIED_AT] = clock()
+        // Con el almacenamiento lleno la escritura falla, y esto corre en cada arranque: sin
+        // capturarlo la app se cerraba al abrirse. Play lo vuelve a confirmar la próxima vez.
+        try {
+            billingCache.edit {
+                it[KEY_IS_PREMIUM] = value
+                it[KEY_PREMIUM_VERIFIED_AT] = clock()
+            }
+            // Restos de la 1.0.1, que lo guardaba en el DataStore que sí va en la copia.
+            context.dataStore.edit { it.remove(KEY_IS_PREMIUM) }
+        } catch (_: IOException) {
         }
         // Restos de la 1.0.1, que lo guardaba en el DataStore que sí va en la copia.
         context.dataStore.edit { it.remove(KEY_IS_PREMIUM) }
