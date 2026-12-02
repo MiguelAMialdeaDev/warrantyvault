@@ -30,6 +30,7 @@ import com.miguelcode.warrantyvault.feature.addedit.receipt.ReceiptParser
 import com.miguelcode.warrantyvault.feature.addedit.receipt.ReceiptTextReader
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.time.LocalDate
 import java.time.LocalDateTime
 
@@ -453,6 +454,13 @@ class AddEditViewModel(
         if (handle.get<Boolean>(KEY_HAS_DRAFT) != true) return null
 
         val purchaseEpochDay = handle.get<Long>(KEY_PURCHASE_DATE) ?: NO_DATE
+        // La foto del borrador aún no la referencia ninguna garantía, así que el barrido de
+        // fotos huérfanas la borra pasados 2 días. Si ya no está, se quita del formulario y
+        // se avisa, en vez de guardar una garantía que apunta a un fichero inexistente. Si
+        // está, se marca como recién usada para que el barrido le dé otros 2 días.
+        val savedPhoto = handle.get<String>(KEY_PHOTO)
+        val photo = savedPhoto?.let(::File)?.takeIf { it.isFile }
+            ?.also { runCatching { it.setLastModified(System.currentTimeMillis()) } }?.path
         return AddEditState(
             isEditMode = handle.get<Boolean>(KEY_EDIT_MODE) ?: false,
             productName = handle.get<String>(KEY_PRODUCT_NAME).orEmpty().take(MAX_PRODUCT_NAME_LENGTH),
@@ -464,7 +472,8 @@ class AddEditViewModel(
             purchaseDate = purchaseEpochDay.takeIf { it != NO_DATE }?.let(LocalDate::ofEpochDay),
             warrantyMonths = handle.get<String>(KEY_MONTHS).orEmpty(),
             isYears = handle.get<Boolean>(KEY_IS_YEARS) ?: false,
-            receiptPhotoPath = handle.get<String>(KEY_PHOTO),
+            receiptPhotoPath = photo,
+            formError = if (savedPhoto != null && photo == null) AddEditError.PhotoFailed else null,
             notes = handle.get<String>(KEY_NOTES).orEmpty().take(MAX_NOTES_LENGTH),
             createdAt = handle.get<String>(KEY_CREATED_AT)
                 ?.let { runCatching { LocalDateTime.parse(it) }.getOrNull() },
