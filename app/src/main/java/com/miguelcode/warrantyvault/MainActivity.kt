@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -23,6 +24,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.compose.rememberNavController
@@ -116,6 +118,14 @@ class MainActivity : ComponentActivity() {
             }
 
             WarrantyVaultTheme(darkTheme = darkTheme) {
+                // El tema de ventana solo se elige al arrancar (applyForcedWindowTheme). Si se
+                // cambia a oscuro desde Ajustes con el sistema en claro, la ventana seguía
+                // blanca por debajo y se veía en destellos al navegar. Se pinta aquí con el
+                // fondo del tema activo cada vez que cambia.
+                val windowBackground = MaterialTheme.colorScheme.background
+                LaunchedEffect(windowBackground) {
+                    window.setBackgroundDrawable(ColorDrawable(windowBackground.toArgb()))
+                }
                 // initial = null: hasta que DataStore emite el valor real, mostramos un splash
                 // vacío. Así evitamos pintar Home y luego saltar a Onboarding (flash).
                 val onboardingDone by preferencesRepository.isOnboardingDoneFlow

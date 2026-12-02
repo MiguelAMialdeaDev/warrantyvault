@@ -183,7 +183,12 @@ private fun HomeScreenContent(
             )
         },
         floatingActionButton = {
-            if (state.limitReached) {
+            // Con la lista vacía ya está el botón grande del estado vacío: dos "Añadir
+            // garantía" en la misma pantalla confundían (lo reportó un tester).
+            val emptyStateShown = !state.loadError && !state.isLoading && state.warranties.isEmpty()
+            if (emptyStateShown) {
+                // Sin FAB.
+            } else if (state.limitReached) {
                 // Free con 3+ garantías: el FAB invita a Premium en lugar de abrir Add.
                 ExtendedFloatingActionButton(
                     onClick = onPremiumClick,
