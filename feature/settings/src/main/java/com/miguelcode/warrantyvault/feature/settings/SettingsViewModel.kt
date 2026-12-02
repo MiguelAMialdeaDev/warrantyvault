@@ -73,7 +73,8 @@ class SettingsViewModel(
         notificationsJob?.cancel()
         notificationsJob = viewModelScope.launch {
             preferencesRepository.setNotificationsEnabled(enabled)
-            syncExpirationAlerts()
+            // Lee Room: un fallo de base de datos no debe cerrar la app desde un interruptor.
+            runCatching { syncExpirationAlerts() }
         }
     }
 

@@ -133,15 +133,15 @@ class PreferencesRepositoryImpl(
     }
 
     override suspend fun setOnboardingDone() {
-        context.dataStore.edit { it[KEY_ONBOARDING_DONE] = true }
+        safeEdit { it[KEY_ONBOARDING_DONE] = true }
     }
 
     override suspend fun setThemeMode(mode: String) {
-        context.dataStore.edit { it[KEY_THEME_MODE] = mode }
+        safeEdit { it[KEY_THEME_MODE] = mode }
     }
 
     override suspend fun setNotificationsEnabled(enabled: Boolean) {
-        context.dataStore.edit {
+        safeEdit {
             it[KEY_NOTIFICATIONS_ENABLED] = enabled
             it.remove(KEY_NOTIFICATIONS_OFF_BY_SYSTEM)
         }
@@ -173,14 +173,27 @@ class PreferencesRepositoryImpl(
         get() = safeData.map { it[KEY_CRASH_REPORTS] ?: false }
 
     override suspend fun setCrashReportsEnabled(enabled: Boolean) {
-        context.dataStore.edit { it[KEY_CRASH_REPORTS] = enabled }
+        safeEdit { it[KEY_CRASH_REPORTS] = enabled }
     }
 
     override val keepAlertsDismissedFlow: Flow<Boolean>
         get() = safeData.map { it[KEY_KEEP_ALERTS_DISMISSED] ?: false }
 
     override suspend fun setKeepAlertsDismissed() {
-        context.dataStore.edit { it[KEY_KEEP_ALERTS_DISMISSED] = true }
+        safeEdit { it[KEY_KEEP_ALERTS_DISMISSED] = true }
+    }
+
+    /**
+     * Escritura que no cierra la app con el almacenamiento lleno: DataStore lanza
+     * IOException y, sin capturarla, terminar el onboarding, tocar un interruptor de Ajustes
+     * o conceder el permiso de avisos cerraban la app en cada intento. La preferencia se
+     * queda como estaba; la pantalla sigue a lo que de verdad hay guardado.
+     */
+    private suspend fun safeEdit(transform: suspend (androidx.datastore.preferences.core.MutablePreferences) -> Unit) {
+        try {
+            context.dataStore.edit(transform)
+        } catch (_: IOException) {
+        }
     }
 
     companion object {
