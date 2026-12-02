@@ -135,6 +135,9 @@ class WarrantyBackupImpl(
     }
 
     override suspend fun exportPdf(destinationUri: String, warrantyId: Long?): Result<Int> = io {
+        // El PDF es de Premium. Se comprueba aquí y no solo en cada pantalla: Ajustes no lo
+        // volvía a mirar al volver del selector de documentos (Detalle sí).
+        if (!preferences.isPremium()) throw IOException("Premium required")
         val all = repository.getAllWarranties().first()
         val warranties = if (warrantyId == null) all else all.filter { it.id == warrantyId }
         if (warranties.isEmpty() && warrantyId != null) throw IOException("Warranty not found")
