@@ -103,7 +103,11 @@ class WarrantyExpirationWorker(
             // Como el intent del lanzador: si no, pulsar luego el icono apilaba otra MainActivity.
             action = Intent.ACTION_MAIN
             addCategory(Intent.CATEGORY_LAUNCHER)
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+            // SINGLE_TOP y no CLEAR_TASK: con CLEAR_TASK se destruía la pila entera y quien
+            // estaba a medias creando o editando una garantía perdía el formulario. Ahora el
+            // aviso llega a la actividad que ya existe (onNewIntent) y el detalle se abre
+            // encima. El alias resuelve a MainActivity, así que cuenta como la misma.
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
         }
 
         val pendingIntent = PendingIntent.getActivity(
