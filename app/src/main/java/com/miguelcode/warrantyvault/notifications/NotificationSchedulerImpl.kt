@@ -73,6 +73,20 @@ class NotificationSchedulerImpl(
         // ya no sirve y se borra. Si la fecha no cambió se conserva: borrarlo hacía
         // reaparecer el aviso de hoy al corregir, por ejemplo, las notas.
         if (forgetDelivered) deliveredAlerts.clearFor(warrantyId)
+        // El aviso ya mostrado se quedaba en la bandeja con datos viejos: al tocarlo tras
+        // borrar la garantía no abría nada, y tras cambiar la fecha anunciaba la antigua.
+        // Se retira también al editar sin cambiar la fecha; quien edita ya lo ha visto.
+        dismissShown(warrantyId)
+    }
+
+    private fun dismissShown(warrantyId: Long) {
+        runCatching {
+            val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            val tag = WarrantyExpirationWorker.notificationTag(warrantyId)
+            manager.activeNotifications
+                .filter { it.tag == tag }
+                .forEach { manager.cancel(it.tag, it.id) }
+        }
     }
 
     override fun cancelAll() {

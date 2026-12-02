@@ -154,12 +154,16 @@ class WarrantyExpirationWorker(
             .build()
 
         NotificationManagerCompat.from(context).notify(
+            // La etiqueta permite retirar los avisos de una garantía al borrarla o editarla.
+            notificationTag(warrantyId),
             notificationIdFor(warrantyId, daysLeft),
             notification
         )
     }
 
     internal companion object {
+        fun notificationTag(warrantyId: Long): String = "warranty:$warrantyId"
+
         /**
          * Id único por garantía y día de aviso. Concatenar los dos números como texto
          * chocaba: la garantía 1 a 14 días y la 11 a 4 días daban "114", y un aviso
