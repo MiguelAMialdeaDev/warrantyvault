@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -161,11 +162,32 @@ fun SettingsScreen(
     // menos justo el mensaje que le explica cómo recuperar los avisos.
     val permissionDeniedMessage = stringResource(R.string.settings_permission_denied)
     val openSettingsLabel = stringResource(R.string.settings_open_settings)
+    // Cuándo se lanzó la petición: si la respuesta llega casi al instante, Android no ha
+    // enseñado la ventana (ya se denegó dos veces) y el snackbar solo añadía un paso. En
+    // ese caso se abre directamente la pantalla de notificaciones de la app. No es estado
+    // de UI: un array basta y no provoca recomposiciones.
+    val permissionRequestedAt = remember { longArrayOf(0L) }
+    val openNotificationSettings: () -> Unit = {
+        val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+        try {
+            context.startActivity(intent)
+        } catch (e: ActivityNotFoundException) {
+            context.startActivity(
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                    .setData(Uri.fromParts("package", context.packageName, null))
+            )
+        }
+    }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
+        val noDialogShown =
+            SystemClock.elapsedRealtime() - permissionRequestedAt[0] < NO_DIALOG_THRESHOLD_MS
         if (granted) {
             viewModel.setNotificationsEnabled(true)
+        } else if (noDialogShown) {
+            openNotificationSettings()
         } else {
             scope.launch {
                 val result = snackbarHostState.showSnackbar(
@@ -174,10 +196,7 @@ fun SettingsScreen(
                     withDismissAction = true
                 )
                 if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) {
-                    val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                        data = Uri.fromParts("package", context.packageName, null)
-                    }
-                    context.startActivity(intent)
+                    openNotificationSettings()
                 }
             }
         }
@@ -198,6 +217,7 @@ fun SettingsScreen(
                 if (granted) {
                     viewModel.setNotificationsEnabled(true)
                 } else {
+                    permissionRequestedAt[0] = SystemClock.elapsedRealtime()
                     notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                 }
             }
@@ -532,3 +552,6 @@ private val BACKUP_MIME_TYPES = arrayOf(
 
 /** Nombre propuesto en el selector: warrantyvault-2026-11-27.zip */
 private fun backupFileName(extension: String) = "warrantyvault-${java.time.LocalDate.now()}.$extension"
+
+/** Por debajo de esto, la respuesta al permiso no ha pasado por ninguna ventana del sistema. */
+private const val NO_DIALOG_THRESHOLD_MS = 400L
