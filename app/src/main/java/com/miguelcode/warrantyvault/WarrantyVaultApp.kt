@@ -8,6 +8,7 @@ import com.miguelcode.warrantyvault.domain.billing.BillingManagerContract
 import com.miguelcode.warrantyvault.domain.notification.NotificationScheduler
 import com.miguelcode.warrantyvault.domain.repository.WarrantyRepository
 import com.miguelcode.warrantyvault.domain.usecase.SyncExpirationAlertsUseCase
+import com.miguelcode.warrantyvault.storage.ExifScrubber
 import com.miguelcode.warrantyvault.storage.OrphanPhotoSweeper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -64,6 +65,9 @@ class WarrantyVaultApp : Application() {
                     .toSet()
                 OrphanPhotoSweeper(File(filesDir, OrphanPhotoSweeper.PHOTOS_DIR_NAME))
                     .sweep(referenced)
+            }
+            runCatching {
+                ExifScrubber.runOnce(this@WarrantyVaultApp, File(filesDir, OrphanPhotoSweeper.PHOTOS_DIR_NAME))
             }
         }
     }

@@ -97,6 +97,8 @@ dependencies {
 
     // Core
     implementation("androidx.core:core-ktx:1.13.1")
+    // Limpieza única del EXIF de las fotos guardadas antes de la 1.0.4 (ExifScrubber).
+    implementation("androidx.exifinterface:exifinterface:1.3.7")
     implementation("androidx.activity:activity-compose:1.9.0")
 
     // Compose

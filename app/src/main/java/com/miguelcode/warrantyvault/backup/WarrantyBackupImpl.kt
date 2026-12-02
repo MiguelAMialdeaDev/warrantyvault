@@ -1,7 +1,6 @@
 package com.miguelcode.warrantyvault.backup
 
 import android.content.Context
-import android.graphics.BitmapFactory
 import android.net.Uri
 import com.miguelcode.warrantyvault.domain.backup.ImportSummary
 import com.miguelcode.warrantyvault.domain.backup.InvalidBackupException
@@ -13,7 +12,7 @@ import com.miguelcode.warrantyvault.domain.repository.PreferencesRepository
 import com.miguelcode.warrantyvault.domain.repository.WarrantyRepository
 import com.miguelcode.warrantyvault.domain.usecase.CheckPremiumLimitUseCase
 import com.miguelcode.warrantyvault.domain.usecase.SyncExpirationAlertsUseCase
-import com.miguelcode.warrantyvault.storage.OrphanPhotoSweeper
+import com.miguelcode.warrantyvault.feature.addedit.PhotoStorage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
@@ -39,7 +38,6 @@ class WarrantyBackupImpl(
     private val billing: BillingManagerContract
 ) : WarrantyBackup {
 
-    private val photosDir get() = File(context.filesDir, OrphanPhotoSweeper.PHOTOS_DIR_NAME)
 
     override suspend fun exportZip(destinationUri: String): Result<Int> = io {
         val warranties = repository.getAllWarranties().first()
@@ -215,15 +213,14 @@ class WarrantyBackupImpl(
         return json to photos
     }
 
-    /** Copia la foto a ticket_photos con un nombre nuevo, solo si de verdad es una imagen. */
-    private fun adoptPhoto(file: File): String? {
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(file.path, bounds)
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
-        photosDir.mkdirs()
-        val dest = File(photosDir, "${UUID.randomUUID()}.jpg")
-        return runCatching { file.copyTo(dest); dest.absolutePath }.getOrNull()
-    }
+    /**
+     * Pasa la foto por el mismo proceso que una foto nueva: reducida, girada y recodificada
+     * como JPEG sin metadatos. Antes se copiaba tal cual, y una foto de una copia antigua
+     * o editada a mano conservaba la ubicación GPS y podía tener cualquier tamaño.
+     * Devuelve null si no es una imagen.
+     */
+    private fun adoptPhoto(file: File): String? =
+        PhotoStorage.copyToInternal(context, Uri.fromFile(file))
 
     private fun readLimited(input: InputStream, max: Long): ByteArray =
         java.io.ByteArrayOutputStream().also { copyLimited(input, it, max) }.toByteArray()
