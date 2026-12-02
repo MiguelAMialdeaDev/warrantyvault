@@ -1,5 +1,7 @@
 package com.miguelcode.warrantyvault.ui.common
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.ui.platform.UriHandler
@@ -17,14 +19,22 @@ object AppLinks {
 
     /**
      * Abre el enlace sin cerrar la app. En un móvil sin navegador (o con el navegador
-     * desactivado) openUri lanza, y eso cerraba Ajustes o la pantalla de planes. Entonces
-     * se enseña la dirección para que el usuario pueda copiarla a mano.
+     * desactivado) openUri lanza, y eso cerraba Ajustes o la pantalla de planes.
+     *
+     * Entonces se copia el enlace al portapapeles. Enseñarlo en el aviso no servía: Android
+     * corta los avisos a dos líneas, la dirección salía a medias y no se podía copiar.
      */
     fun open(context: Context, uriHandler: UriHandler, url: String) {
         try {
             uriHandler.openUri(url)
         } catch (_: Exception) {
-            Toast.makeText(context, context.getString(R.string.link_no_browser, url), Toast.LENGTH_LONG).show()
+            val copied = runCatching {
+                context.getSystemService(ClipboardManager::class.java)
+                    ?.setPrimaryClip(ClipData.newPlainText(url, url))
+                    ?: error("sin portapapeles")
+            }.isSuccess
+            val message = if (copied) R.string.link_no_browser_copied else R.string.link_no_browser
+            Toast.makeText(context, context.getString(message), Toast.LENGTH_LONG).show()
         }
     }
 }

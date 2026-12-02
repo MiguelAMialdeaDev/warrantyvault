@@ -23,7 +23,8 @@
     <string name="expired_years">Expired %1$d years ago</string>
 
     <string name="privacy_policy_label">Privacy policy</string>
-    <string name="link_no_browser">No browser available to open the link: %1$s</string>
+    <string name="link_no_browser">No browser available to open the link.</string>
+    <string name="link_no_browser_copied">No browser available. Link copied: paste it anywhere.</string>
     <string name="tracking_in_claim">In claim</string>
     <string name="tracking_repaired">Repaired</string>
     <string name="tracking_archived">Archived</string>
