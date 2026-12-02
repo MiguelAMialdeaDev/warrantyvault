@@ -322,7 +322,20 @@ private fun HomeScreenContent(
 
                 // Empty filter state
                 if (state.filteredWarranties.isEmpty() && state.warranties.isNotEmpty()) {
-                    item(key = "empty_filter") {
+                    val allArchived = state.onlyArchived &&
+                        state.selectedFilter == WarrantyFilter.ALL && state.searchQuery.isBlank()
+                    // Con todo archivado, "Sin resultados" en "Todas" parecía que se habían
+                    // perdido las garantías: se explica dónde están y se lleva hasta ellas.
+                    if (allArchived) item(key = "all_archived") {
+                        EmptyStateView(
+                            icon = Icons.Outlined.Shield,
+                            title = stringResource(R.string.home_all_archived_title),
+                            subtitle = stringResource(R.string.home_all_archived_subtitle),
+                            actionLabel = stringResource(R.string.home_all_archived_action),
+                            onAction = { onFilterSelected(WarrantyFilter.ARCHIVED) },
+                            modifier = Modifier.height(300.dp)
+                        )
+                    } else item(key = "empty_filter") {
                         EmptyStateView(
                             icon = Icons.Outlined.Search,
                             title = stringResource(R.string.home_no_results_title),

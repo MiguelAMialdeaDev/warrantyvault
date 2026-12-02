@@ -26,6 +26,9 @@
     <string name="home_error_retry">Reintentar</string>
     <string name="home_no_results_title">Sin resultados</string>
     <string name="home_no_results_subtitle">No hay garantías que coincidan con este filtro</string>
+    <string name="home_all_archived_title">Todas tus garantías están archivadas</string>
+    <string name="home_all_archived_subtitle">Siguen guardadas en el filtro Archivadas</string>
+    <string name="home_all_archived_action">Ver archivadas</string>
 
     <string name="home_filter_all">Todas</string>
     <string name="home_filter_active">Activas</string>

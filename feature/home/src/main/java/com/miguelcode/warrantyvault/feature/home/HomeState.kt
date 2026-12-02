@@ -44,6 +44,9 @@ data class HomeState(
     private val current: List<Warranty> by lazy { warranties.filterNot { it.isArchived } }
     val hasArchived: Boolean get() = warranties.any { it.isArchived }
 
+    /** Todo está archivado: la lista normal sale vacía aunque haya garantías. */
+    val onlyArchived: Boolean get() = current.isEmpty() && warranties.isNotEmpty()
+
     val activeCount: Int get() = current.count { it.status == WarrantyStatus.ACTIVE }
     val expiringCount: Int get() = current.count { it.status == WarrantyStatus.EXPIRING_SOON }
     val expiredCount: Int get() = current.count { it.status == WarrantyStatus.EXPIRED }

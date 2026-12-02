@@ -26,6 +26,9 @@
     <string name="home_error_retry">Retry</string>
     <string name="home_no_results_title">No results</string>
     <string name="home_no_results_subtitle">No warranties match this filter</string>
+    <string name="home_all_archived_title">All your warranties are archived</string>
+    <string name="home_all_archived_subtitle">They are still kept under the Archived filter</string>
+    <string name="home_all_archived_action">Show archived</string>
 
     <string name="home_filter_all">All</string>
     <string name="home_filter_active">Active</string>
