@@ -172,11 +172,15 @@ fun SettingsScreen(
             .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
         try {
             context.startActivity(intent)
-        } catch (e: ActivityNotFoundException) {
-            context.startActivity(
-                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
-                    .setData(Uri.fromParts("package", context.packageName, null))
-            )
+        } catch (_: ActivityNotFoundException) {
+            // Algunas capas de fabricante no tienen ninguna de las dos pantallas: mejor no
+            // hacer nada que cerrar Ajustes.
+            runCatching {
+                context.startActivity(
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                        .setData(Uri.fromParts("package", context.packageName, null))
+                )
+            }
         }
     }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
@@ -446,7 +450,7 @@ fun SettingsScreen(
                         SettingsLinkRow(
                             icon = Icons.Outlined.CreditCard,
                             label = stringResource(R.string.settings_manage_subscription),
-                            onClick = { uriHandler.openUri(AppLinks.manageSubscriptions(context.packageName)) }
+                            onClick = { AppLinks.open(context, uriHandler, AppLinks.manageSubscriptions(context.packageName)) }
                         )
                     } else {
                         SettingsLinkRow(
@@ -486,7 +490,7 @@ fun SettingsScreen(
                     SettingsLinkRow(
                         icon = Icons.Outlined.Policy,
                         label = stringResource(UiR.string.privacy_policy_label),
-                        onClick = { uriHandler.openUri(privacyUrl) }
+                        onClick = { AppLinks.open(context, uriHandler, privacyUrl) }
                     )
                     SettingsLinkRow(
                         icon = Icons.Outlined.Email,

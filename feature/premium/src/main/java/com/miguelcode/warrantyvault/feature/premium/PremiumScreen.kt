@@ -210,12 +210,13 @@ fun PremiumScreen(
 
             Spacer(Modifier.height(8.dp))
             val uriHandler = LocalUriHandler.current
+            val linkContext = LocalContext.current
             if (alreadyPremium) {
                 // Quien ya paga necesita una salida clara para cancelar (los planes son dos
                 // productos: para cambiar, se cancela uno y se contrata el otro al acabar).
                 // Play exige que sea fácil, y sin enlace había que buscarlo en Play Store.
                 val packageName = LocalContext.current.packageName
-                TextButton(onClick = { uriHandler.openUri(AppLinks.manageSubscriptions(packageName)) }) {
+                TextButton(onClick = { AppLinks.open(linkContext, uriHandler, AppLinks.manageSubscriptions(packageName)) }) {
                     Text(stringResource(R.string.premium_manage_subscription))
                 }
             } else {
@@ -248,7 +249,7 @@ fun PremiumScreen(
                 )
             }
             val privacyUrl = stringResource(UiR.string.privacy_policy_url)
-            TextButton(onClick = { uriHandler.openUri(privacyUrl) }) {
+            TextButton(onClick = { AppLinks.open(linkContext, uriHandler, privacyUrl) }) {
                 Text(stringResource(UiR.string.privacy_policy_label))
             }
 
