@@ -7,6 +7,8 @@ import com.google.mlkit.vision.text.Text
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.tasks.await
 import java.io.File
 
@@ -25,12 +27,19 @@ class MlKitReceiptTextReader(private val context: Context) : ReceiptTextReader {
     override suspend fun readLines(photoPath: String): List<String>? {
         val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
         return try {
-            val image = InputImage.fromFilePath(context, Uri.fromFile(File(photoPath)))
+            // fromFilePath decodifica la foto entera (hasta 6144 px de lado en un ticket
+            // largo): en el hilo principal la pantalla se quedaba congelada un momento.
+            val image = withContext(Dispatchers.Default) {
+                InputImage.fromFilePath(context, Uri.fromFile(File(photoPath)))
+            }
             rows(recognizer.process(image).await())
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
             // Modelo aún sin descargar, móvil sin Play Services o imagen rota.
+            null
+        } catch (_: OutOfMemoryError) {
+            // Mejor quedarse sin sugerencia que cerrar la app.
             null
         } finally {
             recognizer.close()
