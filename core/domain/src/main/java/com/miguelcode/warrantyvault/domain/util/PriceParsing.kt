@@ -58,10 +58,14 @@ const val MAX_PRICE = 10_000_000.0
  * `Double.toString()` no lo cumplía: 1299.999 se escribía "1299.999", que el parser lee
  * como millares (1299999), y 1.0E7 salía en notación científica. Cada edición, aunque
  * solo se tocasen las notas, multiplicaba el precio por mil. Se redondea a céntimos y
- * se quitan los ceros sobrantes, así que siempre quedan 0, 1 o 2 decimales tras el punto.
+ * se quitan los ceros sobrantes, así que siempre quedan 0, 1 o 2 decimales.
+ *
+ * El decimal va con coma, como lo escribe un usuario español y como lo pide el error
+ * "Escríbelo así: 129,99"; con punto, la misma app mostraba 79.99 al editar.
  */
 fun Double.toPriceInput(): String =
     BigDecimal.valueOf(this)
         .setScale(2, RoundingMode.HALF_UP)
         .stripTrailingZeros()
         .toPlainString()
+        .replace('.', ',')

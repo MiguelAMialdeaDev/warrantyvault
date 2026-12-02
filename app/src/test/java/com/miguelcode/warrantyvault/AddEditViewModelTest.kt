@@ -318,7 +318,7 @@ class AddEditViewModelTest {
 
         val state = vm.state.value
         assertEquals("Fnac Callao", state.store)
-        assertEquals("349.9", state.price)
+        assertEquals("349,9", state.price)
         assertEquals(LocalDate.of(2026, 10, 12), state.purchaseDate)
         assertEquals(LocalDate.of(2029, 10, 12), state.warrantyEndDate)
         assertNull(state.receiptGuess)

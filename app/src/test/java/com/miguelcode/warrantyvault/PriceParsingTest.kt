@@ -113,6 +113,12 @@ class PriceParsingTest {
     }
 
     @Test
+    fun `price input uses a decimal comma`() {
+        assertEquals("79,99", 79.99.toPriceInput())
+        assertEquals("1299,9", 1299.9.toPriceInput())
+    }
+
+    @Test
     fun `price input never uses scientific notation`() {
         assertEquals("10000000", 1.0E7.toPriceInput())
     }
