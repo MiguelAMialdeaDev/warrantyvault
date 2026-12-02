@@ -68,6 +68,11 @@ class AddEditViewModel(
             draft != null -> {
                 _state.value = draft.copy(showSpainHint = _state.value.showSpainHint)
                 validateAndRecalculate()
+                // Recalcular cambiaba la fecha de fin de una garantía editada cuyo fin no es
+                // compra + N meses exactos (por ejemplo, una importada): se deja la guardada.
+                restoredEndDate()?.let { end ->
+                    if (_state.value.warrantyMonthsError == null) updateState { it.copy(warrantyEndDate = end) }
+                }
                 if (warrantyId == null) checkCanAdd()
             }
             warrantyId != null -> loadWarranty(warrantyId)
@@ -429,6 +434,7 @@ class AddEditViewModel(
         handle[KEY_STORE] = state.store
         handle[KEY_PRICE] = state.price
         handle[KEY_PURCHASE_DATE] = state.purchaseDate?.toEpochDay() ?: NO_DATE
+        handle[KEY_END_DATE] = state.warrantyEndDate?.toEpochDay() ?: NO_DATE
         handle[KEY_MONTHS] = state.warrantyMonths
         handle[KEY_IS_YEARS] = state.isYears
         handle[KEY_PHOTO] = state.receiptPhotoPath
@@ -438,6 +444,9 @@ class AddEditViewModel(
         handle[KEY_TRACKING] = state.tracking.name
         handle[KEY_TRACKING_DATE] = state.trackingDate?.toEpochDay() ?: NO_DATE
     }
+
+    private fun restoredEndDate(): LocalDate? =
+        (savedStateHandle?.get<Long>(KEY_END_DATE) ?: NO_DATE).takeIf { it != NO_DATE }?.let(LocalDate::ofEpochDay)
 
     private fun restoreDraft(): AddEditState? {
         val handle = savedStateHandle ?: return null
@@ -497,5 +506,6 @@ class AddEditViewModel(
         private const val KEY_HAS_CHANGES = "draft_has_changes"
         private const val KEY_TRACKING = "draft_tracking"
         private const val KEY_TRACKING_DATE = "draft_tracking_date"
+        private const val KEY_END_DATE = "draft_end_date"
     }
 }
