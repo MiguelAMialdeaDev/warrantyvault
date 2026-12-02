@@ -162,7 +162,13 @@ fun AddEditScreen(
         if (result.resultCode != Activity.RESULT_OK) return@rememberLauncherForActivityResult
         val page = GmsDocumentScanningResult.fromActivityResultIntent(result.data)
             ?.pages?.firstOrNull()?.imageUri ?: return@rememberLauncherForActivityResult
-        viewModel.onPhotoPicked(page) { source -> PhotoStorage.copyToInternal(appContext, source) }
+        viewModel.onPhotoPicked(page) { source ->
+            PhotoStorage.copyToInternal(appContext, source).also {
+                // ML Kit deja la página en la caché de la app y nadie la borraba: una copia
+                // completa del ticket, con resolución original, por cada escaneo.
+                PhotoStorage.deleteIfInCache(appContext, source)
+            }
+        }
     }
     val activity = remember(context) { context.findActivity() }
     var startingScan by remember { mutableStateOf(false) }

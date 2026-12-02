@@ -170,6 +170,19 @@ object PhotoStorage {
     fun captureUri(context: Context, file: File): Uri =
         FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
 
+    /**
+     * Borra el fichero de un Uri file:// solo si está dentro de la caché de la app. Es lo
+     * que devuelve el escáner de ML Kit; nunca toca nada fuera de la caché.
+     */
+    fun deleteIfInCache(context: Context, uri: Uri) {
+        if (uri.scheme != "file") return
+        runCatching {
+            val file = File(uri.path ?: return).canonicalFile
+            val cache = context.cacheDir.canonicalFile
+            if (file.path.startsWith(cache.path + File.separator)) file.delete()
+        }
+    }
+
     private const val CAPTURE_DIR = "camera"
     private const val CAPTURE_FILE = "capture.jpg"
 
