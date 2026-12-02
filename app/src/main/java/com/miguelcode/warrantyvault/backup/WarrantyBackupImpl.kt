@@ -93,13 +93,15 @@ class WarrantyBackupImpl(
                     existing -= match
                     duplicates++
                     // La copia de Google devuelve las garantías sin sus fotos: se recuperan aquí.
-                    if (match.receiptPhotoPath?.let { File(it).isFile } != true) {
-                        val path = takePhoto(photoEntry)
-                        if (path != null) {
-                            when (repository.updateWarranty(match.copy(receiptPhotoPath = path))) {
-                                is Result.Success -> photosRestored++
-                                is Result.Error -> File(path).delete()
-                            }
+                    val path = if (match.receiptPhotoPath?.let { File(it).isFile } != true) {
+                        takePhoto(photoEntry)
+                    } else null
+                    var merged = ImportRules.mergeInto(match, incoming)
+                    if (path != null) merged = merged.copy(receiptPhotoPath = path)
+                    if (merged != match) {
+                        when (repository.updateWarranty(merged)) {
+                            is Result.Success -> if (path != null) photosRestored++
+                            is Result.Error -> path?.let { File(it).delete() }
                         }
                     }
                     return@forEach

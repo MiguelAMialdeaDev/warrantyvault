@@ -49,4 +49,20 @@ class ImportRulesTest {
         val b = warranty("Auriculares", today, t1.plusMinutes(1))
         assertEquals(b, ImportRules.findMatch(listOf(a, b), b.copy(id = 9)))
     }
+
+    @Test
+    fun `a match only gains the fields that are empty on the phone`() {
+        val local = warranty("TV", today).copy(store = "Fnac", notes = "")
+        val incoming = local.copy(
+            store = "Otra", notes = "Serie 123", price = 499.0,
+            tracking = com.miguelcode.warrantyvault.domain.model.WarrantyTracking.IN_CLAIM, trackingDate = today
+        )
+
+        val merged = ImportRules.mergeInto(local, incoming)
+
+        assertEquals("Fnac", merged.store)
+        assertEquals("Serie 123", merged.notes)
+        assertEquals(499.0, merged.price!!, 0.001)
+        assertEquals(com.miguelcode.warrantyvault.domain.model.WarrantyTracking.IN_CLAIM, merged.tracking)
+    }
 }
