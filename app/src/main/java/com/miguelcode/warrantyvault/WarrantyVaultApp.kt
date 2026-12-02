@@ -66,6 +66,13 @@ class WarrantyVaultApp : Application() {
                 OrphanPhotoSweeper(File(filesDir, OrphanPhotoSweeper.PHOTOS_DIR_NAME))
                     .sweep(referenced)
             }
+            // Si el proceso muere a mitad de una importación o exportación, sus temporales
+            // (hasta 1 GB al importar) se quedaban en la caché. Al arrancar no hay ninguna en
+            // marcha, así que se pueden borrar todos.
+            runCatching {
+                cacheDir.listFiles { f -> f.name.startsWith("import_") || f.name.startsWith("export_") }
+                    ?.forEach { it.deleteRecursively() }
+            }
             runCatching {
                 ExifScrubber.runOnce(this@WarrantyVaultApp, File(filesDir, OrphanPhotoSweeper.PHOTOS_DIR_NAME))
             }
