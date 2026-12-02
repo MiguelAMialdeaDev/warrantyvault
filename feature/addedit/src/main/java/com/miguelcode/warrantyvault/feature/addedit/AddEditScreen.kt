@@ -99,6 +99,7 @@ private fun AddEditError.localized(): String = stringResource(
         AddEditError.PremiumLimit -> R.string.addedit_error_premium_limit
         AddEditError.PhotoFailed -> R.string.addedit_error_photo
         AddEditError.ReceiptUnreadable -> R.string.addedit_error_receipt
+        AddEditError.InvalidPrice -> R.string.addedit_error_invalid_price
     }
 )
 
@@ -425,6 +426,8 @@ fun AddEditScreen(
                 label = { Text(stringResource(R.string.addedit_field_price)) },
                 leadingIcon = { Text("€", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 12.dp)) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+                isError = state.priceError != null,
+                supportingText = state.priceError?.let { { Text(it.localized()) } },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
             )

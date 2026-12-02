@@ -207,6 +207,19 @@ class AddEditViewModelTest {
     }
 
     @Test
+    fun `a price that cannot be read blocks the save with an error`() = runTest {
+        coEvery { checkPremiumLimitUseCase() } returns true
+        val vm = createViewModel()
+        vm.fillValidForm()
+        vm.onPriceChanged("1,2,3")
+
+        vm.onSave()
+
+        assertEquals(AddEditError.InvalidPrice, vm.state.value.priceError)
+        coVerify(exactly = 0) { addWarrantyUseCase(any()) }
+    }
+
+    @Test
     fun `save is ignored while the receipt photo is still being copied`() = runTest {
         coEvery { checkPremiumLimitUseCase() } returns true
         coEvery { addWarrantyUseCase(any()) } returns Result.Success(1L)

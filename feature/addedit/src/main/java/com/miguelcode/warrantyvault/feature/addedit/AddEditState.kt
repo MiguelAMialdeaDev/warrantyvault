@@ -16,7 +16,8 @@ enum class AddEditError {
     MustBePositive,
     PremiumLimit,
     PhotoFailed,
-    ReceiptUnreadable
+    ReceiptUnreadable,
+    InvalidPrice
 }
 
 data class AddEditState(
@@ -31,6 +32,7 @@ data class AddEditState(
     val category: WarrantyCategory = WarrantyCategory.ELECTRONICS,
     val store: String = "",
     val price: String = "",
+    val priceError: AddEditError? = null,
     val purchaseDate: LocalDate? = null,
     val purchaseDateError: AddEditError? = null,
     val warrantyMonths: String = "",

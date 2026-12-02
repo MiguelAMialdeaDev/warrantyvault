@@ -68,5 +68,6 @@
     <string name="addedit_category_other">Otro</string>
     <string name="addedit_error_photo">No se ha podido añadir la foto. Prueba con otra.</string>
     <string name="addedit_error_receipt">No se ha podido leer el ticket. Rellena los datos a mano o prueba con otra foto.</string>
+    <string name="addedit_error_invalid_price">Precio no válido. Escríbelo así: 129,99</string>
     <string name="addedit_photo_remove">Quitar foto</string>
 </resources>

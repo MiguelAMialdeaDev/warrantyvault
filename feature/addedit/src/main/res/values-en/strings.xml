@@ -68,5 +68,6 @@
     <string name="addedit_category_other">Other</string>
     <string name="addedit_error_photo">The photo could not be added. Try another one.</string>
     <string name="addedit_error_receipt">The receipt could not be read. Fill in the details or try another photo.</string>
+    <string name="addedit_error_invalid_price">Invalid price. Write it like this: 129.99</string>
     <string name="addedit_photo_remove">Remove photo</string>
 </resources>

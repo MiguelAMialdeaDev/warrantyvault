@@ -191,7 +191,7 @@ class AddEditViewModel(
      */
     fun onPriceChanged(price: String) {
         val cleaned = price.filter { it.isDigit() || it == ',' || it == '.' }.take(MAX_PRICE_LENGTH)
-        edit { it.copy(price = cleaned) }
+        edit { it.copy(price = cleaned, priceError = null) }
     }
 
     fun onPurchaseDateChanged(date: LocalDate) {
@@ -353,12 +353,18 @@ class AddEditViewModel(
             ?: AddEditError.DurationRequired.takeIf {
                 current.purchaseDate != null && current.warrantyEndDate == null
             }
-        if (nameError != null || dateError != null || durationError != null) {
+        // Un precio que no se entiende ("12,5,3") se guardaba como "sin precio" sin decir
+        // nada. El precio es opcional: vacío vale, mal escrito no.
+        val priceError = AddEditError.InvalidPrice.takeIf {
+            current.price.isNotBlank() && current.price.toPriceOrNull() == null
+        }
+        if (nameError != null || dateError != null || durationError != null || priceError != null) {
             updateState {
                 it.copy(
                     productNameError = nameError,
                     purchaseDateError = dateError,
-                    warrantyMonthsError = durationError
+                    warrantyMonthsError = durationError,
+                    priceError = priceError
                 )
             }
             return
