@@ -76,4 +76,10 @@ class BackupCodecTest {
         assertNull(BackupCodec.decode(json).single().photoEntry)
         assertTrue(BackupCodec.isSafeName("9.jpg"))
     }
+
+    @Test(expected = InvalidBackupException::class)
+    fun `a backup with an absurd number of warranties is rejected`() {
+        val one = BackupCodec.Entry(warranty, null)
+        BackupCodec.decode(BackupCodec.encode(List(BackupCodec.MAX_ENTRIES + 1) { one }, LocalDateTime.now()))
+    }
 }

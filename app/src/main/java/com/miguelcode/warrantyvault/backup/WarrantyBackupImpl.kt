@@ -78,6 +78,14 @@ class WarrantyBackupImpl(
             var duplicates = 0
             var archivedForLimit = 0
             var photosRestored = 0
+            // Cada foto del ZIP se adopta una sola vez. Una copia manipulada con miles de
+            // garantías apuntando a la misma foto de 20 MB la copiaba miles de veces y
+            // llenaba la memoria del móvil. Las copias de la app nunca comparten foto
+            // (cada una va con el id de su garantía), así que la segunda se queda sin ella.
+            val usedPhotoEntries = mutableSetOf<String>()
+            val takePhoto: (String?) -> String? = { entry ->
+                entry?.takeIf { usedPhotoEntries.add(it) }?.let(photos::get)?.let(::adoptPhoto)
+            }
 
             ImportRules.inImportOrder(entries, LocalDate.now()).forEach { (incoming, photoEntry) ->
                 val match = ImportRules.findMatch(existing, incoming)
@@ -88,7 +96,7 @@ class WarrantyBackupImpl(
                     duplicates++
                     // La copia de Google devuelve las garantías sin sus fotos: se recuperan aquí.
                     if (match.receiptPhotoPath?.let { File(it).isFile } != true) {
-                        val path = photoEntry?.let(photos::get)?.let(::adoptPhoto)
+                        val path = takePhoto(photoEntry)
                         if (path != null) {
                             when (repository.updateWarranty(match.copy(receiptPhotoPath = path))) {
                                 is Result.Success -> photosRestored++
@@ -112,7 +120,7 @@ class WarrantyBackupImpl(
                         usedSlots++
                     }
                 }
-                val photoPath = photoEntry?.let(photos::get)?.let(::adoptPhoto)
+                val photoPath = takePhoto(photoEntry)
                 when (repository.addWarranty(warranty.copy(receiptPhotoPath = photoPath))) {
                     is Result.Success -> imported++
                     is Result.Error -> photoPath?.let { File(it).delete() }
@@ -174,8 +182,10 @@ class WarrantyBackupImpl(
             ?: throw IOException("Cannot open source")
         input.use { raw ->
             ZipInputStream(raw.buffered()).use { zip ->
+                var entryCount = 0
                 while (true) {
                     val entry = zip.nextEntry ?: break
+                    if (++entryCount > MAX_ZIP_ENTRIES) throw InvalidBackupException("Too many entries")
                     if (entry.isDirectory) continue
                     val name = entry.name
                     when {
@@ -190,6 +200,12 @@ class WarrantyBackupImpl(
                             total += file.length()
                             if (total > MAX_TOTAL_BYTES) throw InvalidBackupException("Backup too large")
                             photos[name] = file
+                        }
+                        else -> {
+                            // Lo que no se usa también se descomprime al saltarlo: sin
+                            // contarlo, una entrada de ceros de 10 GB dejaba el móvil
+                            // ocupado mucho rato sin poder cancelar.
+                            total += drainLimited(zip, MAX_TOTAL_BYTES - total)
                         }
                     }
                     zip.closeEntry()
@@ -211,6 +227,18 @@ class WarrantyBackupImpl(
 
     private fun readLimited(input: InputStream, max: Long): ByteArray =
         java.io.ByteArrayOutputStream().also { copyLimited(input, it, max) }.toByteArray()
+
+    /** Lee la entrada hasta el final sin guardarla y devuelve cuántos bytes tenía. */
+    private fun drainLimited(input: InputStream, max: Long): Long {
+        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+        var read = 0L
+        while (true) {
+            val n = input.read(buffer)
+            if (n < 0) return read
+            read += n
+            if (read > max) throw InvalidBackupException("Backup too large")
+        }
+    }
 
     private fun copyLimited(input: InputStream, output: OutputStream, max: Long) {
         val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
@@ -245,6 +273,8 @@ class WarrantyBackupImpl(
         const val MAX_PHOTO_BYTES = 20L * 1024 * 1024
         const val MAX_TOTAL_BYTES = 1024L * 1024 * 1024
         const val MAX_PHOTOS = 5000
+        // Fotos + el JSON + margen. Más que eso no lo genera nunca la app.
+        const val MAX_ZIP_ENTRIES = MAX_PHOTOS + 10
         const val PREMIUM_WAIT_MS = 5_000L
     }
 }

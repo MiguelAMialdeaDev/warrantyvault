@@ -61,6 +61,8 @@ internal object BackupCodec {
         val version = root.optInt("version", -1)
         if (version !in 1..VERSION) throw InvalidBackupException("Unsupported version $version")
         val list = root.optJSONArray("warranties") ?: throw InvalidBackupException("No warranties")
+        // Nadie tiene 10.000 garantías; una copia con más está hecha a propósito.
+        if (list.length() > MAX_ENTRIES) throw InvalidBackupException("Too many warranties")
 
         return (0 until list.length()).mapNotNull { i ->
             list.optJSONObject(i)?.let { runCatching { decodeEntry(it) }.getOrNull() }
@@ -103,6 +105,8 @@ internal object BackupCodec {
 
     private fun JSONObject.optNullableString(key: String): String? =
         if (isNull(key)) null else optString(key).takeIf { it.isNotEmpty() }
+
+    const val MAX_ENTRIES = 10_000
 
     // Los mismos topes que el formulario.
     private const val MAX_NAME = 60
