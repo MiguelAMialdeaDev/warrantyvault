@@ -1,25 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Reglas de Auto Backup para Android 11 y anteriores (en 12+ mandan data_extraction_rules).
+  Reglas de Auto Backup para Android 8.0 y 8.1 (las de Android 9 a 11 están en xml-v28).
 
-  Con un simple <exclude>, `adb backup` sacaba en claro la base de datos y las preferencias
-  de cualquier móvil desbloqueado con la depuración USB activada. Con <include> y
-  requireFlags solo se copian los datos cuando el destino es la copia cifrada de Google
-  (clientSideEncryption) o el traspaso directo a un móvil nuevo (deviceToDeviceTransfer);
-  adb backup no cumple ninguna de las dos y se queda vacío. requireFlags existe desde
-  Android 9: en Android 8 se ignora y el comportamiento es el de antes.
+  En Android 8 no existe requireFlags: si se usaran aquí los <include> con requireFlags de
+  xml-v28, el atributo se ignoraría y las fotos de ticket entrarían también en la copia en
+  la nube. Esa copia tiene una cuota de 25 MB y pasarse hace que Google deje de actualizarla
+  entera. Por eso aquí solo se incluyen los datos y las fotos se quedan fuera.
 
-  Las fotos de ticket solo van en el traspaso directo: en la nube hay una cuota de 25 MB y
-  pasarse tira la copia ENTERA, no solo las fotos.
+  adb backup sigue pudiendo sacar estos datos en Android 8 (el sistema no permite distinguir
+  el destino en esa versión): exige el móvil desbloqueado, la depuración USB activada y
+  aceptar el aviso en pantalla.
 
   El premium no está aquí: vive en noBackupFilesDir, que nunca se copia.
 -->
 <full-backup-content>
-    <include domain="database" path="." requireFlags="clientSideEncryption" />
-    <include domain="database" path="." requireFlags="deviceToDeviceTransfer" />
-    <include domain="sharedpref" path="." requireFlags="clientSideEncryption" />
-    <include domain="sharedpref" path="." requireFlags="deviceToDeviceTransfer" />
-    <include domain="file" path="datastore/" requireFlags="clientSideEncryption" />
-    <include domain="file" path="datastore/" requireFlags="deviceToDeviceTransfer" />
-    <include domain="file" path="ticket_photos/" requireFlags="deviceToDeviceTransfer" />
+    <include domain="database" path="." />
+    <include domain="sharedpref" path="." />
+    <include domain="file" path="datastore/" />
 </full-backup-content>
