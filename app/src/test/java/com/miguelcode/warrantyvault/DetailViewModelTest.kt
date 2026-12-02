@@ -7,6 +7,7 @@ import com.miguelcode.warrantyvault.domain.model.WarrantyCategory
 import com.miguelcode.warrantyvault.domain.repository.WarrantyRepository
 import com.miguelcode.warrantyvault.domain.usecase.DeleteWarrantyUseCase
 import com.miguelcode.warrantyvault.feature.detail.DetailViewModel
+import com.miguelcode.warrantyvault.feature.detail.TrackingMessage
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -89,7 +90,7 @@ class DetailViewModelTest {
     }
 
     @Test
-    fun `delete shows error on failure`() = runTest {
+    fun `delete failure shows a message and keeps the detail`() = runTest {
         every { warrantyRepository.getWarrantyByIdFlow(1L) } returns flowOf(sampleWarranty)
         coEvery { deleteWarrantyUseCase(sampleWarranty) } returns Result.Error(
             RuntimeException("DB error")
@@ -102,7 +103,8 @@ class DetailViewModelTest {
             vm.onDelete()
             val state = expectMostRecentItem()
             assertFalse(state.isDeleted)
-            assertEquals("DB error", state.error)
+            assertEquals(TrackingMessage.Failed, state.trackingMessage)
+            assertEquals(null, state.error)
         }
     }
 

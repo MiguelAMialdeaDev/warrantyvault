@@ -108,7 +108,9 @@ class DetailViewModel(
             when (val result = deleteWarrantyUseCase(warranty)) {
                 is Result.Success -> _state.update { it.copy(isDeleting = false, isDeleted = true) }
                 is Result.Error -> _state.update {
-                    it.copy(isDeleting = false, error = result.exception.message)
+                    // Snackbar y no state.error: error es para fallos de carga y sustituía
+                    // el detalle por una pantalla de error fija, sin poder reintentar.
+                    it.copy(isDeleting = false, trackingMessage = TrackingMessage.Failed)
                 }
             }
         }
