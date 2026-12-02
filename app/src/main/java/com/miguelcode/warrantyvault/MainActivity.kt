@@ -21,6 +21,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -91,7 +92,9 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             val themeMode by preferencesRepository.themeModeFlow
-                .collectAsState(initial = ThemeModeCache.MODE_SYSTEM)
+                // Primer valor desde la caché, el mismo que eligió el tema de ventana: con
+                // MODE_SYSTEM fijo, quien forzaba un tema veía un fotograma del otro al abrir.
+                .collectAsState(initial = remember { ThemeModeCache.read(this@MainActivity) })
             val darkTheme = when (themeMode) {
                 ThemeModeCache.MODE_DARK -> true
                 ThemeModeCache.MODE_LIGHT -> false
