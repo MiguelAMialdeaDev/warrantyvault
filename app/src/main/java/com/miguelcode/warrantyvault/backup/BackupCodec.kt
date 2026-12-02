@@ -75,6 +75,10 @@ internal object BackupCodec {
         val purchase = LocalDate.parse(o.getString("purchaseDate"))
         val end = LocalDate.parse(o.getString("warrantyEndDate"))
         if (end.isBefore(purchase)) return null
+        // Las mismas reglas que el formulario. Una fecha del año 9999 entraba en la base de
+        // datos y abrir el calendario de esa garantía cerraba la app.
+        if (purchase.year !in YEAR_RANGE || end.year !in YEAR_RANGE) return null
+        if (purchase.isAfter(LocalDate.now())) return null
         val photo = o.optNullableString("photo")
             // Solo nombres planos dentro de photos/: nada de rutas con "..".
             ?.takeIf { it.startsWith(PHOTOS_DIR) && isSafeName(it.removePrefix(PHOTOS_DIR)) }
@@ -107,6 +111,9 @@ internal object BackupCodec {
         if (isNull(key)) null else optString(key).takeIf { it.isNotEmpty() }
 
     const val MAX_ENTRIES = 10_000
+
+    /** El rango del DatePicker de Material 3. */
+    private val YEAR_RANGE = 1900..2100
 
     // Los mismos topes que el formulario.
     private const val MAX_NAME = 60

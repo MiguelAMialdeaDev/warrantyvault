@@ -82,4 +82,15 @@ class BackupCodecTest {
         val one = BackupCodec.Entry(warranty, null)
         BackupCodec.decode(BackupCodec.encode(List(BackupCodec.MAX_ENTRIES + 1) { one }, LocalDateTime.now()))
     }
+
+    @Test
+    fun `dates outside the calendar range or in the future are skipped`() {
+        val entries = listOf(
+            BackupCodec.Entry(warranty.copy(warrantyEndDate = LocalDate.of(9999, 1, 1)), null),
+            BackupCodec.Entry(warranty.copy(purchaseDate = LocalDate.now().plusDays(3), warrantyEndDate = LocalDate.now().plusYears(3)), null),
+            BackupCodec.Entry(warranty, null)
+        )
+
+        assertEquals(1, BackupCodec.decode(BackupCodec.encode(entries, LocalDateTime.now())).size)
+    }
 }

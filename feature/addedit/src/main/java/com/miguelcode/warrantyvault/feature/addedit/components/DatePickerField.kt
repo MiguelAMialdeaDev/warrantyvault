@@ -8,6 +8,7 @@ import androidx.compose.material3.SelectableDates
 import androidx.compose.ui.semantics.Role
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -76,7 +77,11 @@ fun DatePickerField(
         // Convertir con la zona del dispositivo desplaza la fecha un día en cualquier
         // zona distinta de UTC (hacia atrás al reabrir en UTC+, al guardar en UTC-).
         val datePickerState = rememberDatePickerState(
-            initialSelectedDateMillis = date?.atStartOfDay(ZoneOffset.UTC)?.toInstant()?.toEpochMilli(),
+            // Fuera del rango de años del calendario, el DatePicker lanza al abrirse. No
+            // debería llegar ninguna (se valida al importar), pero por si acaso se abre vacío.
+            initialSelectedDateMillis = date
+                ?.takeIf { it.year in DatePickerDefaults.YearRange }
+                ?.atStartOfDay(ZoneOffset.UTC)?.toInstant()?.toEpochMilli(),
             // Una compra no puede ser futura: elegirla por error daba avisos desfasados.
             selectableDates = PastOrTodayDates
         )
