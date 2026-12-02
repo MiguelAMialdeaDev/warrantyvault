@@ -109,6 +109,28 @@ class ReceiptParserTest {
         assertEquals(null, date("12.11-25"))
     }
 
+    private fun product(vararg lines: String) = ReceiptParser.parse(lines.toList(), LocalDate.of(2026, 12, 1)).product
+
+    @Test
+    fun `proposes the most expensive item as the product`() {
+        assertEquals(
+            "Auriculares BT NC700",
+            product(
+                "ELECTROHOGAR TURIA", "Fecha: 14/11/2026 Hora: 18:42", "CANT DESCRIPCION IMPORTE",
+                "1 AURICULARES BT NC700 89,99", "Ref. 8435123456789", "1 CABLE USB-C 2M 9,99",
+                "1 FUNDA AURICULARES 7,50", "TOTAL (IVA incl.) 107,48 EUR", "TARJETA ****1234 107,48"
+            )
+        )
+        assertEquals("Televisor LG 55\"", product("MEDIA MARKT", "TELEVISOR LG 55\" 1 599,00", "SUBTOTAL 495,04", "TOTAL 599,00"))
+    }
+
+    @Test
+    fun `no product when the lines carry no price or are payments`() {
+        assertNull(product("FNAC", "PORTATIL HP", "TOTAL 699,00"))
+        assertNull(product("TARJETA VISA 50,00", "TOTAL 50,00"))
+        assertNull(product("IVA 21% 10,00", "TOTAL 57,62"))
+    }
+
     @Test
     fun `VAT after the total is not the total and spaced thousands are not guessed`() {
         assertEquals(599.0, total("TOTAL 599,00 IVA 21% 103,90"))

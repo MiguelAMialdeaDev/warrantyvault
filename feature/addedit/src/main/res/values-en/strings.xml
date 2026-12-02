@@ -27,6 +27,7 @@
     <string name="addedit_discard_keep">Keep editing</string>
     <string name="addedit_receipt_reading">Reading the receipt…</string>
     <string name="addedit_receipt_found_title">Found on the receipt</string>
+    <string name="addedit_receipt_product">Product: %1$s</string>
     <string name="addedit_receipt_store">Store: %1$s</string>
     <string name="addedit_receipt_date">Date: %1$s</string>
     <string name="addedit_receipt_total">Price: %1$s</string>

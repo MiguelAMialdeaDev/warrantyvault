@@ -27,6 +27,7 @@
     <string name="addedit_discard_keep">Seguir editando</string>
     <string name="addedit_receipt_reading">Leyendo el ticket…</string>
     <string name="addedit_receipt_found_title">Datos encontrados en el ticket</string>
+    <string name="addedit_receipt_product">Producto: %1$s</string>
     <string name="addedit_receipt_store">Tienda: %1$s</string>
     <string name="addedit_receipt_date">Fecha: %1$s</string>
     <string name="addedit_receipt_total">Precio: %1$s</string>

@@ -274,6 +274,8 @@ class AddEditViewModel(
         if (!current.canAutofill) return
         edit {
             it.copy(
+                productName = guess.product?.take(MAX_PRODUCT_NAME_LENGTH) ?: it.productName,
+                productNameError = if (guess.product != null) null else it.productNameError,
                 store = guess.store?.take(MAX_STORE_LENGTH) ?: it.store,
                 price = guess.total?.toPriceInput() ?: it.price,
                 purchaseDate = guess.purchaseDate ?: it.purchaseDate,

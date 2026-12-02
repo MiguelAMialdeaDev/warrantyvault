@@ -7,9 +7,10 @@ import java.time.LocalDate
 data class ReceiptGuess(
     val store: String? = null,
     val purchaseDate: LocalDate? = null,
-    val total: Double? = null
+    val total: Double? = null,
+    val product: String? = null
 ) {
-    val isEmpty: Boolean get() = store == null && purchaseDate == null && total == null
+    val isEmpty: Boolean get() = store == null && purchaseDate == null && total == null && product == null
 }
 
 /**
@@ -52,9 +53,55 @@ object ReceiptParser {
         return ReceiptGuess(
             store = findStore(clean),
             purchaseDate = findDate(clean, today),
-            total = findTotal(clean)
+            total = findTotal(clean),
+            product = findProduct(clean)
         )
     }
+
+    // Líneas con importe que no son un artículo: pago, impuestos, puntos.
+    private val notProduct = Regex(
+        """\b(TARJETA|VISA|MASTERCARD|MAESTRO|CONTACTLESS|PAGO|IVA|IGIC|EFECTIVO|PUNTOS|AUTORIZACION|SALDO)\b"""
+    )
+    private val leadingQuantity = Regex("""^\d{1,3}\s*(X|UDS?\.?|UN\.?)?\s+""", RegexOption.IGNORE_CASE)
+    private val trailingQuantity = Regex("""\s+\d$""")
+    private val currency = Regex("""\s*(EUR|€)\s*""", RegexOption.IGNORE_CASE)
+
+    /**
+     * El artículo más caro antes del total: con varios productos en el ticket, la garantía
+     * que interesa casi siempre es la del caro (los auriculares, no la funda). Solo mira
+     * líneas que traen su importe; si el OCR separa las columnas, mejor no proponer nada.
+     */
+    internal fun findProduct(lines: List<String>): String? {
+        val end = lines.indexOfFirst { raw ->
+            val line = normalize(raw)
+            (anyTotal.containsMatchIn(line) || isDiscarded(line)) &&
+                columnWords.findAll(line).count() < 2
+        }.let { if (it < 0) lines.size else it }
+        return lines.take(end).mapNotNull { raw ->
+            val price = amounts(raw).maxOrNull() ?: return@mapNotNull null
+            val upper = normalize(raw)
+            if (notProduct.containsMatchIn(upper) || notStore.containsMatchIn(upper) || datesIn(raw).any()) {
+                return@mapNotNull null
+            }
+            val name = amountRegex.replace(raw, " ")
+                .let { currency.replace(it, " ") }
+                .trim()
+                .let { leadingQuantity.replace(it, "") }
+                .let { trailingQuantity.replace(it, "") }
+                .replace(Regex("""\s{2,}"""), " ")
+                .trim()
+            val letters = name.count { it.isLetter() }
+            if (letters < 4 || letters < name.count { it.isDigit() }) return@mapNotNull null
+            name to price
+        }.maxByOrNull { it.second }?.first?.let(::productCase)?.take(MAX_PRODUCT)
+    }
+
+    /** "AURICULARES BT NC700" -> "Auriculares BT NC700": siglas y modelos se quedan como están. */
+    private fun productCase(s: String): String =
+        if (s.any { it.isLowerCase() }) s
+        else s.split(' ').joinToString(" ") { w ->
+            if (w.all { it.isLetter() } && w.length > 3) w.lowercase().replaceFirstChar { it.titlecase() } else w
+        }
 
     /** Primera fecha válida que no sea futura ni de hace más de 10 años. */
     internal fun findDate(lines: List<String>, today: LocalDate): LocalDate? =
@@ -138,5 +185,6 @@ object ReceiptParser {
 
     private const val STORE_LOOKAHEAD = 5
     private const val MAX_STORE = 80
+    private const val MAX_PRODUCT = 60
     private const val MAX_TOTAL = 100_000.0
 }

@@ -27,7 +27,8 @@ import com.miguelcode.warrantyvault.ui.common.rememberDateFormatter
 
 /**
  * Lo que el OCR ha leído del ticket, para rellenar con un toque. Sin Premium se enseña
- * igual (así se ve que funciona) y el botón lleva a la pantalla de planes.
+ * igual (así se ve que funciona) y el botón lleva a la pantalla de planes. Fondo neutro:
+ * el tertiaryContainer quedaba marrón apagado en oscuro y competía con el botón.
  */
 @Composable
 fun ReceiptGuessCard(
@@ -44,23 +45,24 @@ fun ReceiptGuessCard(
             .fillMaxWidth()
             .padding(horizontal = 16.dp),
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     Icons.Outlined.AutoAwesome,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onTertiaryContainer
+                    tint = MaterialTheme.colorScheme.primary
                 )
                 Text(
                     text = stringResource(R.string.addedit_receipt_found_title),
                     style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                    color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.padding(start = 8.dp)
                 )
             }
             val lines = listOfNotNull(
+                guess.product?.let { stringResource(R.string.addedit_receipt_product, it) },
                 guess.store?.let { stringResource(R.string.addedit_receipt_store, it) },
                 guess.purchaseDate?.let { stringResource(R.string.addedit_receipt_date, it.format(fmt)) },
                 guess.total?.let { stringResource(R.string.addedit_receipt_total, formatPrice(it)) }
@@ -69,7 +71,7 @@ fun ReceiptGuessCard(
                 Text(
                     text = it,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                    color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.padding(top = 6.dp)
                 )
             }
