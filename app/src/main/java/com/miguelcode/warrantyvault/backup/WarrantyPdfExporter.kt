@@ -159,9 +159,16 @@ class WarrantyPdfExporter(private val context: Context) {
     private fun drawPhoto(canvas: Canvas, file: File, box: RectF, maxWidth: Int) {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(file.path, bounds)
-        if (bounds.outWidth <= 0) return
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return
+        // El tamaño final lo limitan el ancho Y el alto del hueco. Mirando solo el ancho,
+        // una foto muy alta y estrecha se decodificaba casi entera y el PDF fallaba
+        // siempre por memoria.
+        val maxHeight = (maxWidth * box.height() / box.width()).toInt().coerceAtLeast(1)
+        val fit = minOf(maxWidth.toFloat() / bounds.outWidth, maxHeight.toFloat() / bounds.outHeight, 1f)
+        val targetW = (bounds.outWidth * fit).toInt().coerceAtLeast(1)
+        val targetH = (bounds.outHeight * fit).toInt().coerceAtLeast(1)
         var sample = 1
-        while (bounds.outWidth / (sample * 2) >= maxWidth) sample *= 2
+        while (bounds.outWidth / (sample * 2) >= targetW && bounds.outHeight / (sample * 2) >= targetH) sample *= 2
         val decoded = BitmapFactory.decodeFile(
             file.path,
             BitmapFactory.Options().apply {
@@ -170,9 +177,8 @@ class WarrantyPdfExporter(private val context: Context) {
             }
         ) ?: return
         // inSampleSize solo reduce en potencias de 2: el resto se ajusta aquí.
-        val bitmap = if (decoded.width > maxWidth) {
-            val height = (decoded.height.toLong() * maxWidth / decoded.width).toInt().coerceAtLeast(1)
-            Bitmap.createScaledBitmap(decoded, maxWidth, height, true)
+        val bitmap = if (decoded.width > targetW || decoded.height > targetH) {
+            Bitmap.createScaledBitmap(decoded, targetW, targetH, true)
                 .also { if (it !== decoded) decoded.recycle() }
         } else decoded
         try {
