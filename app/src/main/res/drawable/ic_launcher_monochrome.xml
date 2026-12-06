@@ -1,5 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Escudo de las notificaciones, dentro de la zona segura del icono temático. -->
-<inset xmlns:android="http://schemas.android.com/apk/res/android"
-    android:drawable="@drawable/ic_notification"
-    android:inset="28%" />
+<!--
+  Icono temático (Android 13+): la misma forma que el icono a color en una sola tinta.
+  Solo cuenta el canal alfa, así que las rayas del ticket y el check se recortan con evenOdd.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="M40,30 H66 A4,4 0 0 1 70,34 V52.1 A16.4,16.4 0 0 0 53,78 L48.75,75 L44.5,78 L40.25,75 L36,78 V34 A4,4 0 0 1 40,30 Z M43.8,39 H62.2 A1.8,1.8 0 0 1 62.2,42.6 H43.8 A1.8,1.8 0 0 1 43.8,39 Z M43.8,47 H55.2 A1.8,1.8 0 0 1 55.2,50.6 H43.8 A1.8,1.8 0 0 1 43.8,47 Z M43.8,55 H51.2 A1.8,1.8 0 0 1 51.2,58.6 H43.8 A1.8,1.8 0 0 1 43.8,55 Z" />
+    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="M53.5,68 A12.5,12.5 0 1 0 78.5,68 A12.5,12.5 0 1 0 53.5,68 Z M63.82,70.6 L60.98,67.76 L60.02,68.72 L63.82,72.52 L71.98,64.36 L71.02,63.4 Z" />
+</vector>

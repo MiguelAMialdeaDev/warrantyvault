@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Ticket de compra con un check verde: guardas el ticket y la garantía queda cubierta.
+  Todo cabe en la zona segura de 66dp del icono adaptable. El ticket lleva una muesca
+  alrededor del check para que se separen sin depender del color del fondo.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:fillColor="#FFFFFFFF" android:pathData="M40,30 H66 A4,4 0 0 1 70,34 V52.1 A16.4,16.4 0 0 0 53,78 L48.75,75 L44.5,78 L40.25,75 L36,78 V34 A4,4 0 0 1 40,30 Z" />
+    <path android:fillColor="#FFC3CCFB" android:pathData="M43.8,39 H62.2 A1.8,1.8 0 0 1 62.2,42.6 H43.8 A1.8,1.8 0 0 1 43.8,39 Z M43.8,47 H55.2 A1.8,1.8 0 0 1 55.2,50.6 H43.8 A1.8,1.8 0 0 1 43.8,47 Z M43.8,55 H51.2 A1.8,1.8 0 0 1 51.2,58.6 H43.8 A1.8,1.8 0 0 1 43.8,55 Z" />
+    <path android:fillColor="#FF1FA45B" android:pathData="M53.5,68 A12.5,12.5 0 1 0 78.5,68 A12.5,12.5 0 1 0 53.5,68 Z" />
+    <path
+        android:pathData="M60.5,68.2 L64.3,72 L71.7,64.4"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="3.4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>
