@@ -34,8 +34,8 @@ android {
         // el edge-to-edge obligatorio de Android 15: la app ya llama a enableEdgeToEdge(),
         // pero hay que revisar que ninguna pantalla quede bajo las barras del sistema.
         targetSdk = 36
-        versionCode = 6
-        versionName = "1.0.5"
+        versionCode = 7
+        versionName = "1.0.6"
         // Las librerías traen unos 80 idiomas que la app no tiene.
         resourceConfigurations += listOf("es", "en")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
