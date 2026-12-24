@@ -24,6 +24,9 @@
     <string name="settings_manage_subscription">Manage subscription</string>
     <string name="settings_contact">Contact</string>
     <string name="settings_contact_subject">WarrantyVault</string>
+    <string name="settings_share">Share the app</string>
+    <string name="settings_share_text">I keep my receipts and warranties in WarrantyVault and it reminds me before they expire: %1$s</string>
+    <string name="settings_rate">Rate on Google Play</string>
     <string name="settings_permission_denied">Permission denied. Turn it on in Settings to get reminders.</string>
     <string name="settings_open_settings">Open Settings</string>
 

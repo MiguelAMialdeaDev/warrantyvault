@@ -34,7 +34,9 @@ import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Policy
+import androidx.compose.material.icons.outlined.RateReview
 import androidx.compose.material.icons.outlined.Restore
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -441,6 +443,8 @@ fun SettingsScreen(
             val privacyUrl = stringResource(UiR.string.privacy_policy_url)
             val contactEmail = stringResource(R.string.settings_contact_email)
             val contactSubject = stringResource(R.string.settings_contact_subject)
+            val shareText = stringResource(R.string.settings_share_text, AppLinks.storePage(context.packageName))
+            val shareTitle = stringResource(R.string.settings_share)
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
@@ -487,6 +491,21 @@ fun SettingsScreen(
                         }
                         Switch(checked = crashReportsEnabled, onCheckedChange = null)
                     }
+                    SettingsLinkRow(
+                        icon = Icons.Outlined.Share,
+                        label = shareTitle,
+                        onClick = {
+                            val send = Intent(Intent.ACTION_SEND)
+                                .setType("text/plain")
+                                .putExtra(Intent.EXTRA_TEXT, shareText)
+                            context.startActivity(Intent.createChooser(send, shareTitle))
+                        }
+                    )
+                    SettingsLinkRow(
+                        icon = Icons.Outlined.RateReview,
+                        label = stringResource(R.string.settings_rate),
+                        onClick = { AppLinks.openStorePage(context, uriHandler) }
+                    )
                     SettingsLinkRow(
                         icon = Icons.Outlined.Policy,
                         label = stringResource(UiR.string.privacy_policy_label),
